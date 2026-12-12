@@ -1,0 +1,2810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Magic Motion Mirror — AI Face & Hand Puppet Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #090b14;
+      color: #f8fafc;
+      overflow: hidden;
+      margin: 0;
+      padding: 0;
+    }
+    .font-display {
+      font-family: 'Fredoka', cursive, sans-serif;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+    .glass-pill {
+      background: rgba(30, 41, 59, 0.75);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .glass-pill:hover {
+      background: rgba(51, 65, 85, 0.85);
+      transform: translateY(-1px);
+    }
+    .glass-pill:active {
+      transform: scale(0.96);
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 25px rgba(99, 102, 241, 0.45); }
+      50% { box-shadow: 0 0 45px rgba(236, 72, 153, 0.65); }
+    }
+    .btn-magic {
+      background: linear-gradient(135deg, #6366f1 0%, #a855f7 50%, #ec4899 100%);
+      animation: pulseGlow 3s infinite ease-in-out;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.2s ease;
+    }
+    .btn-magic:hover {
+      transform: scale(1.04);
+      filter: brightness(1.1);
+    }
+    .btn-magic:active {
+      transform: scale(0.97);
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.6); opacity: 0; }
+      70% { transform: scale(1.12); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .badge-pop {
+      animation: popIn 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+    canvas#stageCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    /* Custom subtle range slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      background: rgba(255,255,255,0.18);
+      height: 5px;
+      border-radius: 999px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #a855f7;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(168, 85, 247, 0.8);
+    }
+  </style>
+</head>
+<body class="w-screen h-screen relative overflow-hidden">
+
+  <!-- Main Interactive Character Stage -->
+  <canvas id="stageCanvas" class="fixed inset-0 z-0"></canvas>
+
+  <!-- Top Navigation & Live Telemetry HUD -->
+  <header id="topHud" class="fixed top-0 left-0 right-0 z-20 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none opacity-0 transition-opacity duration-500">
+    <!-- Brand & Mode Status -->
+    <div class="flex items-center gap-2.5 pointer-events-auto">
+      <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center shadow-lg">
+          <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-display font-bold text-sm sm:text-base tracking-wide text-white leading-tight">Magic Motion Mirror</h1>
+          <div class="flex items-center gap-1.5 text-[11px] text-slate-300">
+            <span id="trackingDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span id="trackingModeLabel">AI Vision Active</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Expression Pill -->
+      <div id="expressionPill" class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2">
+        <span id="expressionEmoji" class="text-xl sm:text-2xl leading-none">😊</span>
+        <div>
+          <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Expression</div>
+          <div id="expressionText" class="text-xs sm:text-sm font-bold text-white">Ready</div>
+        </div>
+      </div>
+
+      <!-- Live Hand Gesture & Finger Counter Pill -->
+      <div id="handPill" class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center font-display font-bold text-amber-300 text-base sm:text-lg" id="fingerCountMini">
+          0
+        </div>
+        <div>
+          <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Hands & Fingers</div>
+          <div id="handGestureText" class="text-xs sm:text-sm font-bold text-amber-200">Show Hands</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Controls: Audio, Camera PiP, Recalibrate -->
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <!-- Sound Toggle & Volume -->
+      <div class="glass-panel rounded-2xl px-3 py-2 flex items-center gap-2">
+        <button id="muteBtn" title="Toggle Sound Effects" class="p-1.5 rounded-xl hover:bg-white/10 text-indigo-300 transition">
+          <svg id="soundOnIcon" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+          </svg>
+          <svg id="soundOffIcon" class="w-5 h-5 hidden text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+          </svg>
+        </button>
+        <input id="volumeSlider" type="range" min="0" max="1" step="0.05" value="0.7" class="w-16 sm:w-20 hidden sm:block" title="Volume" />
+      </div>
+
+      <!-- Spoken Voice Toggle (TTS for Finger Counting) -->
+      <button id="voiceToggleBtn" title="Toggle Spoken Number Voice" class="glass-pill rounded-2xl px-3 py-2.5 flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-amber-200 border-amber-400/30">
+        <svg id="voiceOnIcon" class="w-4 h-4 text-amber-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+        </svg>
+        <svg id="voiceOffIcon" class="w-4 h-4 hidden text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 5.586A2 2 0 017 5h10a2 2 0 012 2v6a2 2 0 01-.586 1.414M3 3l18 18M9 9v2a3 3 0 005.12 2.12" />
+        </svg>
+        <span id="voiceStatusLabel" class="hidden md:inline">Voice: ON</span>
+      </button>
+
+      <!-- Mirror Camera Flip Button -->
+      <button id="mirrorFlipBtn" title="Flip / Mirror Camera & Motion" class="glass-pill rounded-2xl px-3 py-2.5 flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-cyan-200 border-cyan-400/30">
+        <svg class="w-4 h-4 text-cyan-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+        </svg>
+        <span id="mirrorFlipLabel" class="hidden md:inline">Mirror: ON</span>
+      </button>
+
+      <!-- Toggle PiP Camera -->
+      <button id="togglePipBtn" class="glass-pill rounded-2xl px-3 py-2.5 flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-200">
+        <svg class="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+        </svg>
+        <span class="hidden lg:inline">Cam Preview</span>
+      </button>
+
+      <!-- Fullscreen Toggle Button -->
+      <button id="fullscreenBtn" title="Toggle Fullscreen" class="glass-pill rounded-2xl px-3 py-2.5 flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-200">
+        <svg id="fsEnterIcon" class="w-4 h-4 text-pink-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+        </svg>
+        <svg id="fsExitIcon" class="w-4 h-4 hidden text-pink-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25" />
+        </svg>
+        <span id="fullscreenLabel" class="hidden lg:inline">Fullscreen</span>
+      </button>
+
+      <!-- Switch to/from Demo Mode -->
+      <button id="switchModeBtn" class="glass-pill rounded-2xl px-3 py-2.5 flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-slate-200">
+        <svg class="w-4 h-4 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122" />
+        </svg>
+        <span id="switchModeText">Demo Mode</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Big Floating Finger Count / Gesture Callout Banner -->
+  <div id="floatingCallout" class="fixed top-24 left-1/2 -translate-x-1/2 z-20 pointer-events-none hidden">
+    <div id="calloutInner" class="glass-panel rounded-full px-6 py-2.5 flex items-center gap-3 border-2 border-amber-400/50 shadow-2xl">
+      <span id="calloutIcon" class="text-2xl sm:text-3xl">🖐️</span>
+      <span id="calloutText" class="font-display font-bold text-xl sm:text-2xl bg-gradient-to-r from-amber-200 via-yellow-300 to-pink-300 bg-clip-text text-transparent">
+        5 Fingers!
+      </span>
+    </div>
+  </div>
+
+  <!-- Picture-in-Picture Camera & Skeleton Overlay -->
+  <div id="pipContainer" class="fixed bottom-24 right-4 z-20 w-44 sm:w-56 aspect-video rounded-2xl overflow-hidden glass-panel shadow-2xl transition-all duration-300 hidden">
+    <video id="webcamVideo" autoplay playsinline muted class="w-full h-full object-cover -scale-x-100 transition-transform duration-300"></video>
+    <canvas id="overlayCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+    <div class="absolute top-1.5 left-2 bg-black/60 backdrop-blur-sm px-2 py-0.5 rounded-md text-[10px] font-semibold text-emerald-300 flex items-center gap-1">
+      <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+      <span id="pipMirrorBadge">Mirrored</span>
+    </div>
+    <button id="pipMirrorQuickBtn" title="Flip Camera Mirror" class="absolute bottom-1.5 right-1.5 bg-black/65 hover:bg-black/85 text-cyan-200 px-2 py-0.5 rounded-md text-[10px] font-semibold border border-white/15 cursor-pointer">
+      ⇄ Flip
+    </button>
+  </div>
+
+  <!-- Demo / Interactive Puppet Controls (Visible when in Demo Mode or for testing expressions) -->
+  <div id="demoToolbar" class="fixed left-4 bottom-24 z-20 glass-panel rounded-2xl p-3 flex flex-col gap-2 hidden max-w-[230px]">
+    <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-300 flex items-center justify-between">
+      <span>Puppet Triggers</span>
+      <span class="text-[10px] text-slate-400 font-normal">Mouse = Head</span>
+    </div>
+    <div class="grid grid-cols-2 gap-1.5">
+      <button data-demo-expr="smile" class="glass-pill rounded-xl py-1.5 px-2 text-xs font-semibold text-left flex items-center gap-1.5 cursor-pointer">
+        <span>😊</span><span>Smile</span>
+      </button>
+      <button data-demo-expr="cry" class="glass-pill rounded-xl py-1.5 px-2 text-xs font-semibold text-left flex items-center gap-1.5 cursor-pointer">
+        <span>😢</span><span>Cry</span>
+      </button>
+      <button data-demo-expr="surprise" class="glass-pill rounded-xl py-1.5 px-2 text-xs font-semibold text-left flex items-center gap-1.5 cursor-pointer">
+        <span>😮</span><span>Wow</span>
+      </button>
+      <button data-demo-expr="wink" class="glass-pill rounded-xl py-1.5 px-2 text-xs font-semibold text-left flex items-center gap-1.5 cursor-pointer">
+        <span>😉</span><span>Wink</span>
+      </button>
+      <button data-demo-expr="eat" class="glass-pill rounded-xl py-1.5 px-2 text-xs font-semibold text-left flex items-center gap-1.5 bg-emerald-500/20 border-emerald-400/30 text-emerald-200 cursor-pointer">
+        <span>🍪</span><span>Feed Snack</span>
+      </button>
+      <button data-demo-gesture="clap" class="glass-pill rounded-xl py-1.5 px-2 text-xs font-semibold text-left flex items-center gap-1.5 bg-amber-500/20 border-amber-400/30 text-amber-200 cursor-pointer">
+        <span>👏</span><span>Clap!</span>
+      </button>
+    </div>
+    <div class="pt-1 border-t border-white/10">
+      <div class="flex justify-between text-[11px] text-slate-300 mb-1">
+        <span>Count & Read Fingers:</span>
+        <span id="demoFingerVal" class="font-bold text-amber-300">5</span>
+      </div>
+      <input id="demoFingerSlider" type="range" min="0" max="10" value="5" class="w-full" />
+    </div>
+  </div>
+
+  <!-- Bottom Character Switcher Dock -->
+  <footer id="bottomDock" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 pointer-events-auto opacity-0 transition-opacity duration-500 w-max max-w-[95vw]">
+    <div class="glass-panel rounded-3xl p-1.5 sm:p-2 flex items-center gap-1.5 sm:gap-2 overflow-x-auto">
+      <button data-skin="elsa" class="skin-btn active rounded-2xl px-3.5 sm:px-4 py-2 flex items-center gap-2 text-xs sm:text-sm font-bold transition-all bg-sky-500/30 border border-sky-400/60 text-white shadow-lg cursor-pointer">
+        <span class="text-lg">❄️</span>
+        <span>Elsa</span>
+      </button>
+      <button data-skin="anna" class="skin-btn rounded-2xl px-3.5 sm:px-4 py-2 flex items-center gap-2 text-xs sm:text-sm font-bold transition-all hover:bg-white/10 text-slate-300 border border-transparent cursor-pointer">
+        <span class="text-lg">🌻</span>
+        <span>Anna</span>
+      </button>
+      <button data-skin="minnie" class="skin-btn rounded-2xl px-3.5 sm:px-4 py-2 flex items-center gap-2 text-xs sm:text-sm font-bold transition-all hover:bg-white/10 text-slate-300 border border-transparent cursor-pointer">
+        <span class="text-lg">🎀</span>
+        <span>Minnie Mouse</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- Start Screen / Onboarding Modal -->
+  <div id="startOverlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+    <div class="glass-panel rounded-3xl max-w-lg w-full p-6 sm:p-8 text-center relative overflow-hidden">
+      <!-- Decorative gradient orb -->
+      <div class="absolute -top-24 -left-24 w-48 h-48 bg-sky-500/30 rounded-full blur-3xl pointer-events-none"></div>
+      <div class="absolute -bottom-24 -right-24 w-48 h-48 bg-pink-500/30 rounded-full blur-3xl pointer-events-none"></div>
+
+      <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-tr from-sky-400 via-purple-500 to-pink-500 flex items-center justify-center shadow-xl text-3xl">
+        ❄️🎀
+      </div>
+
+      <h2 class="font-display font-bold text-2xl sm:text-3xl text-white mb-2">Magic Motion Mirror</h2>
+      <p class="text-slate-300 text-sm sm:text-base mb-6 leading-relaxed">
+        Become <strong class="text-sky-300">Elsa</strong>, <strong class="text-amber-300">Anna</strong>, or <strong class="text-pink-300">Minnie Mouse</strong>! Mirror your expressions, eat magical snacks, clap, and count fingers out loud!
+      </p>
+
+      <!-- Feature Highlights -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-6 text-xs">
+        <div class="bg-white/5 border border-white/10 rounded-2xl p-2.5 flex flex-col items-center gap-1">
+          <span class="text-xl">😊😢</span>
+          <span class="font-semibold text-slate-200">Smile & Cry</span>
+        </div>
+        <div class="bg-white/5 border border-white/10 rounded-2xl p-2.5 flex flex-col items-center gap-1">
+          <span class="text-xl">🍪😋</span>
+          <span class="font-semibold text-slate-200">Eat & Chew</span>
+        </div>
+        <div class="bg-white/5 border border-white/10 rounded-2xl p-2.5 flex flex-col items-center gap-1">
+          <span class="text-xl">🖐️🗣️</span>
+          <span class="font-semibold text-slate-200">Reads 0–10</span>
+        </div>
+        <div class="bg-white/5 border border-white/10 rounded-2xl p-2.5 flex flex-col items-center gap-1">
+          <span class="text-xl">👏✨</span>
+          <span class="font-semibold text-slate-200">Clap & Flip</span>
+        </div>
+      </div>
+
+      <!-- Loading Progress Bar (hidden until Start clicked) -->
+      <div id="loadingBox" class="hidden mb-5">
+        <div class="flex items-center justify-between text-xs text-indigo-300 font-semibold mb-1.5">
+          <span id="loadingStatus">Initializing AI Vision Models...</span>
+          <span id="loadingPercent">15%</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+          <div id="loadingBar" class="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 rounded-full transition-all duration-300" style="width: 15%"></div>
+        </div>
+      </div>
+
+      <!-- Error / Camera Fallback Notice -->
+      <div id="errorNotice" class="hidden mb-4 p-3 rounded-2xl bg-amber-500/15 border border-amber-400/30 text-amber-200 text-xs text-left">
+        <strong class="block font-bold mb-0.5">Camera Access Unavailable</strong>
+        <span id="errorDetail">No webcam detected or permission denied. You can still play using interactive Demo / Mouse Mode!</span>
+      </div>
+
+      <!-- Primary Action Buttons -->
+      <div class="flex flex-col sm:flex-row gap-3 justify-center">
+        <button id="startCameraBtn" class="btn-magic rounded-2xl px-6 py-3.5 font-display font-bold text-white text-base sm:text-lg shadow-xl flex items-center justify-center gap-2 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+          <span>Start Magic Mirror</span>
+        </button>
+
+        <button id="startDemoBtn" class="glass-pill rounded-2xl px-5 py-3.5 font-semibold text-slate-200 text-sm sm:text-base flex items-center justify-center gap-2 cursor-pointer">
+          <span>Try Demo / Mouse Mode</span>
+        </button>
+      </div>
+      <p class="text-[11px] text-slate-400 mt-4">
+        100% private — all face & hand tracking runs locally in your browser via MediaPipe AI.
+      </p>
+    </div>
+  </div>
+
+  <!-- Main Application Script using ES Modules for MediaPipe Tasks Vision -->
+  <script type="module">
+    import {
+      FaceLandmarker,
+      HandLandmarker,
+      FilesetResolver
+    } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+
+    /**
+     * =========================================================================
+     * 1. PROCEDURAL WEB AUDIO API SOUND ENGINE
+     * =========================================================================
+     * Synthesizes musical chimes, finger counting marimba scales, happy chords,
+     * expressive crying wah-wah plinks, surprise whistles, and crisp hand claps.
+     */
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.isMuted = false;
+        this.volume = 0.7;
+        this.cooldowns = {};
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+          this.masterGain = this.ctx.createGain();
+          this.masterGain.gain.value = this.isMuted ? 0 : this.volume;
+          this.masterGain.connect(this.ctx.destination);
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      setVolume(val) {
+        this.volume = parseFloat(val);
+        if (this.masterGain && !this.isMuted) {
+          this.masterGain.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.02);
+        }
+      }
+
+      toggleMute() {
+        this.isMuted = !this.isMuted;
+        if (this.masterGain && this.ctx) {
+          this.masterGain.gain.setTargetAtTime(this.isMuted ? 0 : this.volume, this.ctx.currentTime, 0.02);
+        }
+        return this.isMuted;
+      }
+
+      canPlay(key, cooldownMs = 600) {
+        const now = performance.now();
+        if (this.cooldowns[key] && now - this.cooldowns[key] < cooldownMs) {
+          return false;
+        }
+        this.cooldowns[key] = now;
+        return true;
+      }
+
+      // Musical Marimba / Xylophone note for finger counting (0 to 10)
+      playFingerCount(count) {
+        if (this.isMuted || !this.ctx || count <= 0) return;
+        if (!this.canPlay('finger_' + count, 350)) return;
+
+        // C Major / Pentatonic ascending scale frequencies (C4 to E5)
+        const scale = [
+          261.63, // 1: C4
+          293.66, // 2: D4
+          329.63, // 3: E4
+          349.23, // 4: F4
+          392.00, // 5: G4
+          440.00, // 6: A4
+          493.88, // 7: B4
+          523.25, // 8: C5
+          587.33, // 9: D5
+          659.25  // 10: E5
+        ];
+        const freq = scale[Math.min(count - 1, scale.length - 1)];
+        const now = this.ctx.currentTime;
+
+        // Fundamental wooden marimba tone
+        const osc = this.ctx.createOscillator();
+        const overtone = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+
+        overtone.type = 'triangle';
+        overtone.frequency.setValueAtTime(freq * 2, now);
+
+        const overtoneGain = this.ctx.createGain();
+        overtoneGain.gain.setValueAtTime(0.18, now);
+        overtoneGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.45, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+
+        osc.connect(gain);
+        overtone.connect(overtoneGain);
+        overtoneGain.connect(gain);
+        gain.connect(this.masterGain);
+
+        osc.start(now);
+        overtone.start(now);
+        osc.stop(now + 0.6);
+        overtone.stop(now + 0.6);
+      }
+
+      // Happy Smile: Warm ascending major arpeggio + bubbly sparkle
+      playSmile() {
+        if (this.isMuted || !this.ctx) return;
+        if (!this.canPlay('smile', 1800)) return;
+
+        const now = this.ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+        notes.forEach((freq, i) => {
+          const start = now + i * 0.075;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, start);
+          osc.frequency.exponentialRampToValueAtTime(freq * 1.02, start + 0.25);
+
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.linearRampToValueAtTime(0.25, start + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
+
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(start);
+          osc.stop(start + 0.5);
+        });
+      }
+
+      // Sad / Crying: Descending cartoon vibrato wah-wah + teardrop plinks
+      playCry() {
+        if (this.isMuted || !this.ctx) return;
+        if (!this.canPlay('cry', 2000)) return;
+
+        const now = this.ctx.currentTime;
+        // Sad descending glide
+        const osc = this.ctx.createOscillator();
+        const lfo = this.ctx.createOscillator();
+        const lfoGain = this.ctx.createGain();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.linearRampToValueAtTime(370, now + 0.35);
+        osc.frequency.linearRampToValueAtTime(311.13, now + 0.75);
+
+        // Wobbly crying vibrato
+        lfo.frequency.setValueAtTime(7.5, now);
+        lfoGain.gain.setValueAtTime(12, now);
+        lfo.connect(lfoGain);
+        lfoGain.connect(osc.frequency);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.25, now + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+
+        osc.start(now);
+        lfo.start(now);
+        osc.stop(now + 0.9);
+        lfo.stop(now + 0.9);
+
+        // Two watery teardrop plinks
+        [0.25, 0.55].forEach((offset, idx) => {
+          const t = now + offset;
+          const dropOsc = this.ctx.createOscillator();
+          const dropGain = this.ctx.createGain();
+          dropOsc.type = 'sine';
+          dropOsc.frequency.setValueAtTime(600 - idx * 80, t);
+          dropOsc.frequency.exponentialRampToValueAtTime(1200 - idx * 100, t + 0.09);
+          dropGain.gain.setValueAtTime(0.16, t);
+          dropGain.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+          dropOsc.connect(dropGain);
+          dropGain.connect(this.masterGain);
+          dropOsc.start(t);
+          dropOsc.stop(t + 0.12);
+        });
+      }
+
+      // Surprise / Open Mouth: Playful rising "Ooh!" whistle
+      playSurprise() {
+        if (this.isMuted || !this.ctx) return;
+        if (!this.canPlay('surprise', 1600)) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(330, now);
+        osc.frequency.exponentialRampToValueAtTime(680, now + 0.28);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.26, now + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.4);
+      }
+
+      // Hand Clap: Crisp synthesized noise burst + percussive snap + celebratory chime
+      playClap() {
+        if (this.isMuted || !this.ctx) return;
+        if (!this.canPlay('clap', 420)) return;
+
+        const now = this.ctx.currentTime;
+        const bufferSize = this.ctx.sampleRate * 0.25;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+
+        // Triple micro-burst envelope simulates realistic palm slap
+        [0, 0.015, 0.032].forEach((offset, idx) => {
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = buffer;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(1250 + idx * 180, now + offset);
+          filter.Q.setValueAtTime(1.4, now + offset);
+
+          const gain = this.ctx.createGain();
+          const decay = idx === 2 ? 0.22 : 0.04;
+          gain.gain.setValueAtTime(0.65, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + decay);
+
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.masterGain);
+
+          noise.start(now + offset);
+          noise.stop(now + offset + decay + 0.02);
+        });
+
+        // Subtle bright sparkle chime on clap
+        const chime = this.ctx.createOscillator();
+        const cGain = this.ctx.createGain();
+        chime.type = 'sine';
+        chime.frequency.setValueAtTime(880, now);
+        chime.frequency.exponentialRampToValueAtTime(1318.5, now + 0.15);
+        cGain.gain.setValueAtTime(0.14, now);
+        cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        chime.connect(cGain);
+        cGain.connect(this.masterGain);
+        chime.start(now);
+        chime.stop(now + 0.24);
+      }
+
+      // Peace / Wave Chime
+      playGestureChime() {
+        if (this.isMuted || !this.ctx) return;
+        if (!this.canPlay('gesture', 1200)) return;
+
+        const now = this.ctx.currentTime;
+        [587.33, 880].forEach((f, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, now + idx * 0.08);
+          gain.gain.setValueAtTime(0.2, now + idx * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.3);
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(now + idx * 0.08);
+          osc.stop(now + idx * 0.08 + 0.32);
+        });
+      }
+
+      // Eating / Chewing Crunch & Happy "Mmm!" Chime
+      playChew() {
+        if (this.isMuted || !this.ctx) return;
+        if (!this.canPlay('chew', 320)) return;
+
+        const now = this.ctx.currentTime;
+        // Crunchy cookie/macaron noise burst
+        const bufferSize = Math.floor(this.ctx.sampleRate * 0.12);
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.45));
+        }
+
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1650 + Math.random() * 500, now);
+        filter.Q.setValueAtTime(2.2, now);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.45, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.masterGain);
+        noise.start(now);
+        noise.stop(now + 0.13);
+
+        // Cute bubbly "nom" pitch pop
+        const osc = this.ctx.createOscillator();
+        const oGain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(340, now);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.09);
+        oGain.gain.setValueAtTime(0.18, now);
+        oGain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+        osc.connect(oGain);
+        oGain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      }
+
+      // Spoken Finger Count via Web Speech API (0 to 10)
+      speakNumber(num) {
+        if (this.isMuted || this.voiceMuted) return;
+        if (!('speechSynthesis' in window)) return;
+
+        const words = [
+          'Zero!', 'One!', 'Two!', 'Three!', 'Four!', 'Five!',
+          'Six!', 'Seven!', 'Eight!', 'Nine!', 'Ten!'
+        ];
+        const text = words[num] || String(num);
+
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.rate = 1.08;
+          utter.pitch = 1.25;
+          utter.volume = Math.min(1, this.volume + 0.25);
+
+          // Prefer a friendly female / clear English voice if available
+          const voices = window.speechSynthesis.getVoices();
+          const preferred = voices.find(
+            (v) =>
+              v.lang.startsWith('en') &&
+              (v.name.includes('Samantha') ||
+                v.name.includes('Google US English') ||
+                v.name.includes('Victoria') ||
+                v.name.includes('Zira') ||
+                v.name.includes('Female'))
+          );
+          if (preferred) utter.voice = preferred;
+
+          window.speechSynthesis.speak(utter);
+        } catch (e) {
+          console.warn('Speech synthesis unavailable:', e);
+        }
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 2. PARTICLE & VISUAL EFFECTS SYSTEM
+     * =========================================================================
+     */
+    class ParticleSystem {
+      constructor() {
+        this.particles = [];
+        this.shockwaves = [];
+      }
+
+      spawnBurst(x, y, type = 'confetti', count = 24) {
+        const colors =
+          type === 'snowflakes'
+            ? ['#e0f2fe', '#bae6fd', '#7dd3fc', '#ffffff', '#38bdf8']
+            : type === 'crumbs'
+            ? ['#f59e0b', '#fbbf24', '#f472b6', '#fde68a', '#38bdf8']
+            : ['#f43f5e', '#fbbf24', '#34d399', '#38bdf8', '#a855f7', '#fb7185'];
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+          const speed = 3 + Math.random() * 8;
+          this.particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 2,
+            size: 6 + Math.random() * 7,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            alpha: 1,
+            decay: 0.016 + Math.random() * 0.012,
+            rotation: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 0.2,
+            shape:
+              type === 'hearts'
+                ? 'heart'
+                : type === 'snowflakes'
+                ? 'snowflake'
+                : Math.random() > 0.45
+                ? 'star'
+                : 'circle'
+          });
+        }
+      }
+
+      spawnShockwave(x, y, color = '#fbbf24') {
+        this.shockwaves.push({
+          x,
+          y,
+          radius: 12,
+          maxRadius: 190,
+          alpha: 0.95,
+          color
+        });
+      }
+
+      spawnTeardrop(x, y, vx = 0) {
+        this.particles.push({
+          x,
+          y,
+          vx: vx + (Math.random() - 0.5) * 0.8,
+          vy: 2.5 + Math.random() * 2,
+          size: 7 + Math.random() * 3,
+          color: '#38bdf8',
+          alpha: 0.95,
+          decay: 0.014,
+          rotation: 0,
+          vRot: 0,
+          shape: 'tear'
+        });
+      }
+
+      updateAndDraw(ctx) {
+        // Shockwaves
+        for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+          const sw = this.shockwaves[i];
+          sw.radius += (sw.maxRadius - sw.radius) * 0.14;
+          sw.alpha -= 0.032;
+          if (sw.alpha <= 0) {
+            this.shockwaves.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+          ctx.strokeStyle = sw.color;
+          ctx.globalAlpha = Math.max(0, sw.alpha);
+          ctx.lineWidth = 6 * sw.alpha;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Particles
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+          const p = this.particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vy += p.shape === 'tear' ? 0.28 : p.shape === 'snowflake' ? 0.04 : 0.18;
+          p.vx *= 0.98;
+          p.rotation += p.vRot;
+          p.alpha -= p.decay;
+
+          if (p.alpha <= 0) {
+            this.particles.splice(i, 1);
+            continue;
+          }
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rotation);
+          ctx.globalAlpha = Math.max(0, p.alpha);
+          ctx.fillStyle = p.color;
+          ctx.strokeStyle = p.color;
+
+          if (p.shape === 'tear') {
+            ctx.beginPath();
+            ctx.moveTo(0, -p.size);
+            ctx.bezierCurveTo(p.size * 0.8, -p.size * 0.2, p.size * 0.8, p.size * 0.8, 0, p.size);
+            ctx.bezierCurveTo(-p.size * 0.8, p.size * 0.8, -p.size * 0.8, -p.size * 0.2, 0, -p.size);
+            ctx.fill();
+            // Specular highlight
+            ctx.fillStyle = 'rgba(255,255,255,0.7)';
+            ctx.beginPath();
+            ctx.arc(-p.size * 0.22, p.size * 0.2, p.size * 0.18, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (p.shape === 'snowflake') {
+            ctx.lineWidth = 2;
+            for (let k = 0; k < 3; k++) {
+              ctx.rotate(Math.PI / 3);
+              ctx.beginPath();
+              ctx.moveTo(-p.size, 0);
+              ctx.lineTo(p.size, 0);
+              ctx.stroke();
+            }
+          } else if (p.shape === 'star') {
+            this.drawStar(ctx, 0, 0, 5, p.size, p.size * 0.45);
+          } else if (p.shape === 'heart') {
+            const s = p.size * 0.7;
+            ctx.beginPath();
+            ctx.moveTo(0, s * 0.4);
+            ctx.bezierCurveTo(0, -s * 0.3, -s, -s * 0.3, -s, s * 0.3);
+            ctx.bezierCurveTo(-s, s * 0.9, 0, s * 1.3, 0, s * 1.6);
+            ctx.bezierCurveTo(0, s * 1.3, s, s * 0.9, s, s * 0.3);
+            ctx.bezierCurveTo(s, -s * 0.3, 0, -s * 0.3, 0, s * 0.4);
+            ctx.fill();
+          } else {
+            ctx.beginPath();
+            ctx.arc(0, 0, p.size * 0.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      drawStar(ctx, cx, cy, spikes, outerR, innerR) {
+        let rot = (Math.PI / 2) * 3;
+        let x = cx;
+        let y = cy;
+        const step = Math.PI / spikes;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - outerR);
+        for (let i = 0; i < spikes; i++) {
+          x = cx + Math.cos(rot) * outerR;
+          y = cy + Math.sin(rot) * outerR;
+          ctx.lineTo(x, y);
+          rot += step;
+
+          x = cx + Math.cos(rot) * innerR;
+          y = cy + Math.sin(rot) * innerR;
+          ctx.lineTo(x, y);
+          rot += step;
+        }
+        ctx.lineTo(cx, cy - outerR);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 3. CHARACTER THEMES & EXPRESSIVE 2.5D RENDERER (ELSA, ANNA, MINNIE MOUSE)
+     * =========================================================================
+     */
+    const CHARACTER_THEMES = {
+      elsa: {
+        name: 'Elsa',
+        bgTop: '#06152d',
+        bgBottom: '#133a63',
+        accentGlow: '#38bdf8',
+        skinBase: '#ffe8d8',
+        skinShadow: '#f3c6b1',
+        hairMain: '#f8fafc',
+        hairHighlight: '#e0f2fe',
+        hairShadow: '#cbd5e1',
+        eyeColor: '#0284c7',
+        eyeIris: '#38bdf8',
+        eyeGlow: '#bae6fd',
+        browColor: '#cbd5e1',
+        cheekColor: 'rgba(244, 114, 182, 0.48)',
+        dressPrimary: '#38bdf8',
+        dressSecondary: '#7dd3fc',
+        capeColor: 'rgba(186, 230, 253, 0.36)',
+        handPalm: '#ffe8d8',
+        handJoint: '#7dd3fc',
+        handTip: '#e0f2fe',
+        snackName: 'Snowflake Macaron',
+        snackColor: '#7dd3fc',
+        snackAccent: '#ffffff'
+      },
+      anna: {
+        name: 'Anna',
+        bgTop: '#1c0f24',
+        bgBottom: '#431d3f',
+        accentGlow: '#f59e0b',
+        skinBase: '#ffe3cf',
+        skinShadow: '#f0bfa4',
+        hairMain: '#c25934',
+        hairHighlight: '#e07a52',
+        hairShadow: '#8c381b',
+        eyeColor: '#047857',
+        eyeIris: '#10b981',
+        eyeGlow: '#6ee7b7',
+        browColor: '#9a3412',
+        cheekColor: 'rgba(251, 113, 133, 0.55)',
+        dressPrimary: '#be185d',
+        dressSecondary: '#0f766e',
+        capeColor: 'rgba(219, 39, 119, 0.72)',
+        handPalm: '#ffe3cf',
+        handJoint: '#f59e0b',
+        handTip: '#fde68a',
+        snackName: 'Arendelle Chocolate',
+        snackColor: '#78350f',
+        snackAccent: '#fbbf24'
+      },
+      minnie: {
+        name: 'Minnie Mouse',
+        bgTop: '#1f0a1d',
+        bgBottom: '#4a1238',
+        accentGlow: '#f43f5e',
+        skinBase: '#18181b',
+        skinShadow: '#09090b',
+        muzzleBase: '#ffe4d6',
+        muzzleShadow: '#f5c7b2',
+        eyeColor: '#111827',
+        eyeIris: '#1f2937',
+        eyeGlow: '#fda4af',
+        browColor: '#18181b',
+        cheekColor: 'rgba(251, 113, 133, 0.68)',
+        dressPrimary: '#ef4444',
+        dressSecondary: '#ffffff',
+        capeColor: 'rgba(244, 63, 94, 0.25)',
+        handPalm: '#ffffff',
+        handJoint: '#18181b',
+        handTip: '#f43f5e',
+        snackName: 'Polka-Dot Cupcake',
+        snackColor: '#f43f5e',
+        snackAccent: '#ffffff'
+      }
+    };
+
+    class CharacterRenderer {
+      constructor(particles) {
+        this.particles = particles;
+        this.skinKey = 'elsa';
+        this.time = 0;
+        this.tearTimer = 0;
+        this.crumbTimer = 0;
+
+        // Floating interactive snack state (can be clicked/dragged or eaten when chewing!)
+        this.snack = {
+          active: true,
+          x: 0.24,
+          y: -0.05,
+          bobPhase: 0,
+          beingEaten: 0 // 0 to 1 animation progress
+        };
+
+        // Smoothed state for fluid 60fps puppet animation
+        this.state = {
+          headX: 0,
+          headY: 0,
+          headYaw: 0,
+          headPitch: 0,
+          headRoll: 0,
+          eyeBlinkLeft: 0,
+          eyeBlinkRight: 0,
+          eyeLookX: 0,
+          eyeLookY: 0,
+          browInnerUp: 0,
+          browDown: 0,
+          smile: 0,
+          frown: 0,
+          jawOpen: 0,
+          chewPhase: 0,
+          isChewing: false,
+          expression: 'neutral', // 'neutral', 'smile', 'cry', 'surprise', 'wink', 'eat'
+          // Hands (0 = Left on screen, 1 = Right on screen)
+          hands: [
+            { active: false, x: -0.35, y: 0.25, fingers: [1, 1, 1, 1, 1], scale: 1, spread: 0.3 },
+            { active: false, x: 0.35, y: 0.25, fingers: [1, 1, 1, 1, 1], scale: 1, spread: 0.3 }
+          ],
+          clapPulse: 0
+        };
+      }
+
+      setSkin(key) {
+        if (CHARACTER_THEMES[key]) {
+          this.skinKey = key;
+          this.snack.active = true;
+          this.snack.beingEaten = 0;
+        }
+      }
+
+      lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      update(target, dt) {
+        this.time += dt;
+        const s = this.state;
+        const smooth = Math.min(1, dt * 14);
+
+        s.headX = this.lerp(s.headX, target.headX, smooth);
+        s.headY = this.lerp(s.headY, target.headY, smooth);
+        s.headYaw = this.lerp(s.headYaw, target.headYaw, smooth);
+        s.headPitch = this.lerp(s.headPitch, target.headPitch, smooth);
+        s.headRoll = this.lerp(s.headRoll, target.headRoll, smooth);
+
+        s.eyeBlinkLeft = this.lerp(s.eyeBlinkLeft, target.eyeBlinkLeft, smooth * 1.4);
+        s.eyeBlinkRight = this.lerp(s.eyeBlinkRight, target.eyeBlinkRight, smooth * 1.4);
+        s.eyeLookX = this.lerp(s.eyeLookX, target.eyeLookX, smooth);
+        s.eyeLookY = this.lerp(s.eyeLookY, target.eyeLookY, smooth);
+
+        s.browInnerUp = this.lerp(s.browInnerUp, target.browInnerUp, smooth);
+        s.browDown = this.lerp(s.browDown, target.browDown, smooth);
+        s.smile = this.lerp(s.smile, target.smile, smooth);
+        s.frown = this.lerp(s.frown, target.frown, smooth);
+        s.jawOpen = this.lerp(s.jawOpen, target.jawOpen, smooth);
+        s.isChewing = target.isChewing;
+        s.expression = target.expression;
+
+        if (s.isChewing || s.expression === 'eat') {
+          s.chewPhase += dt * 14;
+          this.snack.beingEaten = Math.min(1, this.snack.beingEaten + dt * 1.4);
+        } else {
+          s.chewPhase = 0;
+          if (this.snack.beingEaten >= 1) {
+            // Respawn fresh floating snack after eating finishes
+            this.snack.beingEaten = 0;
+            this.snack.x = (Math.random() > 0.5 ? 1 : -1) * (0.24 + Math.random() * 0.08);
+            this.snack.y = -0.06 + (Math.random() - 0.5) * 0.12;
+          } else {
+            this.snack.beingEaten = Math.max(0, this.snack.beingEaten - dt * 2);
+          }
+        }
+
+        if (s.clapPulse > 0) {
+          s.clapPulse = Math.max(0, s.clapPulse - dt * 3.5);
+        }
+
+        for (let i = 0; i < 2; i++) {
+          const th = target.hands[i];
+          const sh = s.hands[i];
+          sh.active = th.active;
+          sh.x = this.lerp(sh.x, th.x, smooth * 1.3);
+          sh.y = this.lerp(sh.y, th.y, smooth * 1.3);
+          sh.scale = this.lerp(sh.scale, th.scale, smooth);
+          sh.spread = this.lerp(sh.spread, th.spread, smooth);
+          for (let f = 0; f < 5; f++) {
+            sh.fingers[f] = this.lerp(sh.fingers[f], th.fingers[f], smooth * 1.5);
+          }
+        }
+      }
+
+      render(ctx, width, height) {
+        const theme = CHARACTER_THEMES[this.skinKey];
+        const s = this.state;
+
+        // 1. Magical Character Stage Background
+        const bgGrad = ctx.createRadialGradient(
+          width * 0.5,
+          height * 0.42,
+          20,
+          width * 0.5,
+          height * 0.5,
+          Math.max(width, height) * 0.78
+        );
+        bgGrad.addColorStop(0, theme.bgBottom);
+        bgGrad.addColorStop(1, theme.bgTop);
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, width, height);
+
+        // Ambient Aurora / Magical Bokeh Motes
+        this.drawAmbientBackdrop(ctx, width, height, theme);
+
+        const centerX = width * 0.5;
+        const centerY = height * 0.48;
+        const baseScale = Math.min(width, height) / 680;
+        const floatY = Math.sin(this.time * 2.4) * 7 * baseScale;
+
+        // Floor shadow
+        ctx.save();
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+        ctx.beginPath();
+        ctx.ellipse(centerX, centerY + 245 * baseScale, (125 - floatY * 0.4) * baseScale, 22 * baseScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        const headCx = centerX + s.headX * 155 * baseScale;
+        const headCy = centerY - 28 * baseScale + s.headY * 115 * baseScale + floatY;
+        const torsoCx = centerX + s.headX * 50 * baseScale;
+        const torsoCy = centerY + 148 * baseScale + floatY * 0.6;
+
+        // 2. Back Hair / Cape Layer (drawn behind torso & head)
+        this.drawBackHairAndCape(ctx, headCx, headCy, torsoCx, torsoCy, baseScale, theme);
+
+        // 3. Character Torso & Princess/Minnie Dress
+        this.drawTorso(ctx, torsoCx, torsoCy, headCx, headCy, baseScale, theme);
+
+        // 4. Character Head, Hair/Ears, Eyes, Eyebrows & Dynamic Mouth (including Chewing!)
+        this.drawHead(ctx, headCx, headCy, baseScale, theme);
+
+        // 5. Interactive Floating Snack (moves into mouth when eating!)
+        this.drawFloatingSnack(ctx, width, height, headCx, headCy, baseScale, theme);
+
+        // 6. Articulated Arms & 5-Fingered Hands
+        this.drawHandsAndArms(ctx, width, height, torsoCx, torsoCy, baseScale, theme);
+
+        // 7. Crying teardrops & Chewing crumbs
+        if (s.expression === 'cry') {
+          this.tearTimer += 0.016;
+          if (this.tearTimer > 0.14) {
+            this.tearTimer = 0;
+            const eyeOffset = 42 * baseScale;
+            this.particles.spawnTeardrop(headCx - eyeOffset, headCy + 8 * baseScale, -1.2);
+            this.particles.spawnTeardrop(headCx + eyeOffset, headCy + 8 * baseScale, 1.2);
+          }
+        }
+        if (s.isChewing || s.expression === 'eat') {
+          this.crumbTimer += 0.016;
+          if (this.crumbTimer > 0.22) {
+            this.crumbTimer = 0;
+            this.particles.spawnBurst(headCx, headCy + 36 * baseScale, 'crumbs', 4);
+          }
+        }
+      }
+
+      drawAmbientBackdrop(ctx, width, height, theme) {
+        ctx.save();
+        for (let i = 0; i < 14; i++) {
+          const px = ((i * 197 + this.time * (12 + (i % 4) * 5)) % (width + 80)) - 40;
+          const py = ((i * 131 + Math.sin(this.time + i) * 35) % height);
+          const r = (3 + (i % 4) * 2.5);
+          ctx.fillStyle = theme.accentGlow;
+          ctx.globalAlpha = 0.14 + Math.sin(this.time * 2 + i) * 0.08;
+          ctx.beginPath();
+          ctx.arc(px, py, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      drawBackHairAndCape(ctx, headCx, headCy, torsoCx, torsoCy, scale, theme) {
+        const s = this.state;
+        ctx.save();
+
+        if (this.skinKey === 'elsa') {
+          // Translucent shimmering snowflake cape flowing behind shoulders
+          const capeGrad = ctx.createLinearGradient(torsoCx, torsoCy - 40 * scale, torsoCx, torsoCy + 145 * scale);
+          capeGrad.addColorStop(0, 'rgba(125, 211, 252, 0.45)');
+          capeGrad.addColorStop(1, 'rgba(224, 242, 254, 0.08)');
+          ctx.fillStyle = capeGrad;
+          ctx.beginPath();
+          ctx.moveTo(torsoCx - 65 * scale, torsoCy - 35 * scale);
+          ctx.quadraticCurveTo(torsoCx - 140 * scale, torsoCy + 70 * scale, torsoCx - 125 * scale, torsoCy + 140 * scale);
+          ctx.lineTo(torsoCx + 125 * scale, torsoCy + 140 * scale);
+          ctx.quadraticCurveTo(torsoCx + 140 * scale, torsoCy + 70 * scale, torsoCx + 65 * scale, torsoCy - 35 * scale);
+          ctx.closePath();
+          ctx.fill();
+
+          // Elsa's thick platinum-blonde side braid draped over her left shoulder
+          const sway = Math.sin(this.time * 2.5) * 6 * scale + s.headRoll * 18 * scale;
+          const braidLinks = [
+            { x: headCx - 68 * scale, y: headCy + 35 * scale, r: 23 * scale },
+            { x: headCx - 78 * scale + sway * 0.3, y: headCy + 68 * scale, r: 21 * scale },
+            { x: headCx - 82 * scale + sway * 0.6, y: headCy + 100 * scale, r: 19 * scale },
+            { x: headCx - 76 * scale + sway * 0.9, y: headCy + 130 * scale, r: 16 * scale },
+            { x: headCx - 68 * scale + sway * 1.1, y: headCy + 155 * scale, r: 12 * scale }
+          ];
+          braidLinks.forEach((b, idx) => {
+            ctx.fillStyle = idx % 2 === 0 ? theme.hairMain : theme.hairHighlight;
+            ctx.strokeStyle = theme.hairShadow;
+            ctx.lineWidth = 2 * scale;
+            ctx.beginPath();
+            ctx.ellipse(b.x, b.y, b.r * 1.1, b.r * 0.85, 0.25, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          });
+        } else if (this.skinKey === 'anna') {
+          // Anna's warm magenta winter cape
+          ctx.fillStyle = theme.capeColor;
+          ctx.beginPath();
+          ctx.moveTo(torsoCx - 70 * scale, torsoCy - 36 * scale);
+          ctx.quadraticCurveTo(torsoCx - 135 * scale, torsoCy + 60 * scale, torsoCx - 115 * scale, torsoCy + 132 * scale);
+          ctx.lineTo(torsoCx + 115 * scale, torsoCy + 132 * scale);
+          ctx.quadraticCurveTo(torsoCx + 135 * scale, torsoCy + 60 * scale, torsoCx + 70 * scale, torsoCy - 36 * scale);
+          ctx.closePath();
+          ctx.fill();
+
+          // Anna's twin strawberry-blonde braids on both shoulders
+          const sway = Math.sin(this.time * 2.6) * 5 * scale;
+          [-1, 1].forEach((side) => {
+            for (let k = 0; k < 4; k++) {
+              const bx = headCx + side * (72 + k * 4) * scale + sway * (k * 0.25);
+              const by = headCy + (42 + k * 28) * scale;
+              const br = (20 - k * 2.5) * scale;
+              ctx.fillStyle = k === 1 && side === 1 ? '#f8fafc' : theme.hairMain; // iconic white streak!
+              ctx.strokeStyle = theme.hairShadow;
+              ctx.lineWidth = 2 * scale;
+              ctx.beginPath();
+              ctx.arc(bx, by, br, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+            }
+            // Ribbon tie at braid bottom
+            ctx.fillStyle = '#0f766e';
+            ctx.beginPath();
+            ctx.arc(headCx + side * 84 * scale + sway, headCy + 138 * scale, 8 * scale, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        }
+
+        ctx.restore();
+      }
+
+      drawTorso(ctx, torsoCx, torsoCy, headCx, headCy, scale, theme) {
+        const s = this.state;
+        ctx.save();
+
+        // Neck
+        ctx.strokeStyle = this.skinKey === 'minnie' ? '#18181b' : theme.skinShadow;
+        ctx.lineWidth = 24 * scale;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(torsoCx, torsoCy - 45 * scale);
+        ctx.lineTo(headCx, headCy + 65 * scale);
+        ctx.stroke();
+
+        ctx.translate(torsoCx, torsoCy);
+        ctx.rotate(s.headRoll * 0.22);
+
+        const w = 136 * scale;
+        const h = 115 * scale;
+
+        if (this.skinKey === 'elsa') {
+          // Shimmering Ice-Blue Gown Bodice
+          const grad = ctx.createLinearGradient(-w * 0.5, -h * 0.5, w * 0.5, h * 0.6);
+          grad.addColorStop(0, '#7dd3fc');
+          grad.addColorStop(0.5, '#38bdf8');
+          grad.addColorStop(1, '#0284c7');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.roundRect(-w * 0.46, -h * 0.45, w * 0.92, h * 0.96, 36 * scale);
+          ctx.fill();
+
+          // Glowing crystal snowflake brooch on chest
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 3 * scale;
+          for (let i = 0; i < 3; i++) {
+            ctx.save();
+            ctx.translate(0, 4 * scale);
+            ctx.rotate((Math.PI / 3) * i);
+            ctx.beginPath();
+            ctx.moveTo(-16 * scale, 0);
+            ctx.lineTo(16 * scale, 0);
+            ctx.stroke();
+            ctx.restore();
+          }
+        } else if (this.skinKey === 'anna') {
+          // Arendelle Black & Teal Embroidered Bodice + Magenta Cape Clasp
+          ctx.fillStyle = '#1e293b';
+          ctx.beginPath();
+          ctx.roundRect(-w * 0.46, -h * 0.45, w * 0.92, h * 0.96, 36 * scale);
+          ctx.fill();
+
+          // Teal vest panel & gold trim
+          ctx.fillStyle = '#0f766e';
+          ctx.beginPath();
+          ctx.roundRect(-w * 0.26, -h * 0.35, w * 0.52, h * 0.8, 18 * scale);
+          ctx.fill();
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 3 * scale;
+          ctx.stroke();
+
+          // Gold cape clasp at collar
+          ctx.fillStyle = '#fbbf24';
+          ctx.beginPath();
+          ctx.arc(0, -h * 0.36, 10 * scale, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (this.skinKey === 'minnie') {
+          // Minnie's Classic Red Dress with White Polka Dots & White Collar
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.roundRect(-w * 0.48, -h * 0.45, w * 0.96, h * 0.96, 38 * scale);
+          ctx.fill();
+
+          // White polka dots
+          ctx.fillStyle = '#ffffff';
+          const dots = [
+            [-28, -12], [28, -12], [0, 8], [-32, 24], [32, 24], [0, 38]
+          ];
+          dots.forEach(([dx, dy]) => {
+            ctx.beginPath();
+            ctx.arc(dx * scale, dy * scale, 8 * scale, 0, Math.PI * 2);
+            ctx.fill();
+          });
+
+          // Cute white Peter Pan collar
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.ellipse(-18 * scale, -h * 0.42, 18 * scale, 9 * scale, -0.2, 0, Math.PI * 2);
+          ctx.ellipse(18 * scale, -h * 0.42, 18 * scale, 9 * scale, 0.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      drawHead(ctx, cx, cy, scale, theme) {
+        const s = this.state;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(s.headRoll);
+
+        const parallaxX = s.headYaw * 34 * scale;
+        const parallaxY = s.headPitch * 26 * scale;
+
+        // Chewing cheek puff animation!
+        const chewWave = s.isChewing || s.expression === 'eat' ? Math.sin(s.chewPhase) : 0;
+        const leftCheekPuff = chewWave > 0 ? chewWave * 0.08 : 0;
+        const rightCheekPuff = chewWave < 0 ? -chewWave * 0.08 : 0;
+
+        const squashX = 1 + s.smile * 0.04 - s.jawOpen * 0.03 + (leftCheekPuff + rightCheekPuff) * 0.5;
+        const squashY = 1 - s.smile * 0.03 + s.jawOpen * 0.04 - Math.abs(chewWave) * 0.03;
+        const headW = 205 * scale * squashX;
+        const headH = 190 * scale * squashY;
+
+        if (this.skinKey === 'minnie') {
+          this.drawMinnieHead(ctx, headW, headH, scale, theme, parallaxX, parallaxY, leftCheekPuff, rightCheekPuff);
+        } else {
+          this.drawPrincessHead(ctx, headW, headH, scale, theme, parallaxX, parallaxY, leftCheekPuff, rightCheekPuff);
+        }
+
+        ctx.restore();
+      }
+
+      drawPrincessHead(ctx, headW, headH, scale, theme, parallaxX, parallaxY, leftPuff, rightPuff) {
+        const s = this.state;
+
+        // Back hair crown volume
+        ctx.fillStyle = theme.hairMain;
+        ctx.beginPath();
+        ctx.ellipse(-parallaxX * 0.2, -12 * scale - parallaxY * 0.2, headW * 0.56, headH * 0.55, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Main Face Contour
+        const faceGrad = ctx.createRadialGradient(-20 * scale, -30 * scale, 15 * scale, 0, 0, headW * 0.65);
+        faceGrad.addColorStop(0, theme.skinBase);
+        faceGrad.addColorStop(1, theme.skinShadow);
+        ctx.fillStyle = faceGrad;
+        ctx.beginPath();
+        ctx.roundRect(-headW * 0.46, -headH * 0.46, headW * 0.92, headH * 0.92, 82 * scale);
+        ctx.fill();
+
+        // Swept Bangs / Hair Fringe
+        ctx.save();
+        ctx.translate(parallaxX * 0.4, parallaxY * 0.3);
+        ctx.fillStyle = theme.hairMain;
+        ctx.beginPath();
+        ctx.moveTo(-headW * 0.48, -15 * scale);
+        ctx.quadraticCurveTo(-headW * 0.45, -headH * 0.54, 0, -headH * 0.52);
+        ctx.quadraticCurveTo(headW * 0.46, -headH * 0.54, headW * 0.48, -10 * scale);
+        ctx.quadraticCurveTo(headW * 0.22, -48 * scale, -10 * scale, -44 * scale);
+        ctx.quadraticCurveTo(-headW * 0.32, -40 * scale, -headW * 0.48, -15 * scale);
+        ctx.closePath();
+        ctx.fill();
+
+        // Anna's signature white lock in bangs
+        if (this.skinKey === 'anna') {
+          ctx.strokeStyle = '#f8fafc';
+          ctx.lineWidth = 7 * scale;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(18 * scale, -headH * 0.48);
+          ctx.quadraticCurveTo(38 * scale, -42 * scale, 54 * scale, -22 * scale);
+          ctx.stroke();
+        }
+
+        // Elsa's Sparkling Crystal Ice Tiara
+        if (this.skinKey === 'elsa') {
+          ctx.fillStyle = '#bae6fd';
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2.5 * scale;
+          ctx.shadowColor = '#38bdf8';
+          ctx.shadowBlur = 14 * scale;
+          ctx.beginPath();
+          ctx.moveTo(-42 * scale, -headH * 0.44);
+          ctx.lineTo(-22 * scale, -headH * 0.62);
+          ctx.lineTo(-10 * scale, -headH * 0.50);
+          ctx.lineTo(0, -headH * 0.70);
+          ctx.lineTo(10 * scale, -headH * 0.50);
+          ctx.lineTo(22 * scale, -headH * 0.62);
+          ctx.lineTo(42 * scale, -headH * 0.44);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.shadowBlur = 0;
+        }
+        ctx.restore();
+
+        // Inner Facial Features (2.5D Parallax)
+        ctx.save();
+        ctx.translate(parallaxX, parallaxY);
+
+        // Anna's cute freckles
+        if (this.skinKey === 'anna') {
+          ctx.fillStyle = 'rgba(180, 83, 9, 0.45)';
+          const freckles = [
+            [-48, 12], [-56, 17], [-42, 18],
+            [48, 12], [56, 17], [42, 18]
+          ];
+          freckles.forEach(([fx, fy]) => {
+            ctx.beginPath();
+            ctx.arc(fx * scale, fy * scale, 2.2 * scale, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        }
+
+        // Rosy Cheeks (with chewing puff!)
+        const cheekAlpha = 0.32 + s.smile * 0.55 + (s.isChewing ? 0.35 : 0);
+        ctx.fillStyle = theme.cheekColor;
+        ctx.globalAlpha = Math.min(1, cheekAlpha);
+        ctx.beginPath();
+        ctx.ellipse(-52 * scale, 18 * scale, (18 + leftPuff * 95) * scale, (11 + leftPuff * 55) * scale, 0, 0, Math.PI * 2);
+        ctx.ellipse(52 * scale, 18 * scale, (18 + rightPuff * 95) * scale, (11 + rightPuff * 55) * scale, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        // Expressive Princess Eyes
+        this.drawEye(ctx, -40 * scale, -6 * scale, scale, theme, s.eyeBlinkLeft, true);
+        this.drawEye(ctx, 40 * scale, -6 * scale, scale, theme, s.eyeBlinkRight, false);
+
+        // Cute tiny nose
+        ctx.strokeStyle = theme.skinShadow;
+        ctx.lineWidth = 3 * scale;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(0, 12 * scale, 5 * scale, 0.2, Math.PI - 0.2);
+        ctx.stroke();
+
+        // Eyebrows & Dynamic Mouth
+        this.drawEyebrows(ctx, scale, theme);
+        this.drawMouth(ctx, 0, 36 * scale, scale, theme);
+
+        ctx.restore();
+      }
+
+      drawMinnieHead(ctx, headW, headH, scale, theme, parallaxX, parallaxY, leftPuff, rightPuff) {
+        const s = this.state;
+
+        // 1. Iconic Large Round Black Mouse Ears (with slight inverse parallax)
+        ctx.save();
+        ctx.translate(-parallaxX * 0.3, -parallaxY * 0.3);
+        [-1, 1].forEach((side) => {
+          ctx.fillStyle = '#18181b';
+          ctx.beginPath();
+          ctx.arc(side * 82 * scale, -84 * scale, 54 * scale, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Subtle glossy sheen on ears
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+          ctx.beginPath();
+          ctx.arc(side * 76 * scale, -92 * scale, 32 * scale, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // 2. Minnie's Large Red & White Polka-Dot Bow between her ears!
+        ctx.save();
+        ctx.translate(0, -86 * scale);
+        ctx.rotate(Math.sin(this.time * 3) * 0.04);
+
+        // Left & Right Bow Loops
+        [-1, 1].forEach((side) => {
+          ctx.fillStyle = '#ef4444';
+          ctx.strokeStyle = '#991b1b';
+          ctx.lineWidth = 3 * scale;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.bezierCurveTo(side * 25 * scale, -36 * scale, side * 66 * scale, -30 * scale, side * 62 * scale, 4 * scale);
+          ctx.bezierCurveTo(side * 60 * scale, 32 * scale, side * 22 * scale, 26 * scale, 0, 6 * scale);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // White polka dots on bow
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(side * 34 * scale, -10 * scale, 6.5 * scale, 0, Math.PI * 2);
+          ctx.arc(side * 44 * scale, 8 * scale, 5.5 * scale, 0, Math.PI * 2);
+          ctx.arc(side * 22 * scale, 6 * scale, 4.5 * scale, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Center bow knot
+        ctx.fillStyle = '#dc2626';
+        ctx.strokeStyle = '#991b1b';
+        ctx.lineWidth = 3 * scale;
+        ctx.beginPath();
+        ctx.roundRect(-14 * scale, -14 * scale, 28 * scale, 28 * scale, 10 * scale);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        ctx.restore();
+
+        // 3. Minnie's Black Head Base
+        ctx.fillStyle = '#18181b';
+        ctx.beginPath();
+        ctx.arc(0, 0, headW * 0.46, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 4. Peach Widow's Peak Face Mask & Muzzle (2.5D Parallax)
+        ctx.save();
+        ctx.translate(parallaxX, parallaxY);
+
+        ctx.fillStyle = theme.muzzleBase;
+        // Upper eye arches
+        ctx.beginPath();
+        ctx.ellipse(-28 * scale, -10 * scale, 36 * scale, 46 * scale, -0.12, 0, Math.PI * 2);
+        ctx.ellipse(28 * scale, -10 * scale, 36 * scale, 46 * scale, 0.12, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Rounded Muzzle & Puffed Cheeks
+        ctx.beginPath();
+        ctx.ellipse(0, 28 * scale, (68 + (leftPuff + rightPuff) * 60) * scale, 44 * scale, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Rosy Cheeks
+        ctx.fillStyle = theme.cheekColor;
+        ctx.globalAlpha = 0.4 + s.smile * 0.5 + (s.isChewing ? 0.35 : 0);
+        ctx.beginPath();
+        ctx.ellipse(-48 * scale, 22 * scale, (16 + leftPuff * 85) * scale, 10 * scale, 0, 0, Math.PI * 2);
+        ctx.ellipse(48 * scale, 22 * scale, (16 + rightPuff * 85) * scale, 10 * scale, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        // Expressive Cartoon Eyes + Long Eyelashes
+        this.drawEye(ctx, -28 * scale, -14 * scale, scale * 0.95, theme, s.eyeBlinkLeft, true);
+        this.drawEye(ctx, 28 * scale, -14 * scale, scale * 0.95, theme, s.eyeBlinkRight, false);
+
+        // Cute Glossy Black Button Nose
+        ctx.fillStyle = '#09090b';
+        ctx.beginPath();
+        ctx.ellipse(0, 12 * scale, 14 * scale, 9.5 * scale, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.beginPath();
+        ctx.ellipse(-4 * scale, 9 * scale, 4.5 * scale, 2.5 * scale, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Mouth
+        this.drawMouth(ctx, 0, 34 * scale, scale, theme);
+
+        ctx.restore();
+      }
+
+      drawFloatingSnack(ctx, width, height, headCx, headCy, scale, theme) {
+        const sn = this.snack;
+        if (!sn.active || sn.beingEaten >= 1) return;
+
+        const baseX = width * 0.5 + sn.x * width * 0.5;
+        const baseY = height * 0.46 + sn.y * height * 0.5 + Math.sin(this.time * 3.5) * 10 * scale;
+
+        // Interpolate snack straight into the character's mouth when eating!
+        const mouthX = headCx;
+        const mouthY = headCy + 34 * scale;
+        const t = sn.beingEaten;
+        const sx = this.lerp(baseX, mouthX, t);
+        const sy = this.lerp(baseY, mouthY, t);
+        const snackScale = scale * (1 - t * 0.85);
+
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(Math.sin(this.time * 2.5) * 0.15);
+
+        // Soft glowing aura around snack so users know it's interactive!
+        ctx.fillStyle = theme.accentGlow + '33';
+        ctx.beginPath();
+        ctx.arc(0, 0, 34 * snackScale, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (this.skinKey === 'elsa') {
+          // Ice-Blue Snowflake Macaron
+          ctx.fillStyle = '#7dd3fc';
+          ctx.beginPath();
+          ctx.ellipse(0, -7 * snackScale, 20 * snackScale, 9 * snackScale, 0, 0, Math.PI * 2);
+          ctx.ellipse(0, 7 * snackScale, 20 * snackScale, 9 * snackScale, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.roundRect(-19 * snackScale, -3 * snackScale, 38 * snackScale, 6 * snackScale, 3 * snackScale);
+          ctx.fill();
+        } else if (this.skinKey === 'anna') {
+          // Heart-Shaped Arendelle Chocolate Truffle
+          ctx.fillStyle = '#78350f';
+          ctx.beginPath();
+          ctx.arc(0, 0, 18 * snackScale, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 3 * snackScale;
+          ctx.beginPath();
+          ctx.moveTo(-10 * snackScale, -4 * snackScale);
+          ctx.quadraticCurveTo(0, 6 * snackScale, 10 * snackScale, -4 * snackScale);
+          ctx.stroke();
+        } else {
+          // Minnie's Polka-Dot Cupcake
+          ctx.fillStyle = '#f43f5e';
+          ctx.beginPath();
+          ctx.arc(0, -4 * snackScale, 18 * snackScale, Math.PI, 0);
+          ctx.fill();
+          ctx.fillStyle = '#fde68a';
+          ctx.beginPath();
+          ctx.moveTo(-16 * snackScale, -4 * snackScale);
+          ctx.lineTo(16 * snackScale, -4 * snackScale);
+          ctx.lineTo(12 * snackScale, 14 * snackScale);
+          ctx.lineTo(-12 * snackScale, 14 * snackScale);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(-6 * snackScale, -10 * snackScale, 3 * snackScale, 0, Math.PI * 2);
+          ctx.arc(6 * snackScale, -10 * snackScale, 3 * snackScale, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      drawEye(ctx, x, y, scale, theme, blinkAmount, isLeft) {
+        const s = this.state;
+        ctx.save();
+        ctx.translate(x, y);
+
+        // Happy curved eyes when smiling big or chewing happily!
+        if ((s.smile > 0.72 && s.jawOpen < 0.35) || (s.isChewing && Math.sin(s.chewPhase * 0.5) > 0.4)) {
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 5.5 * scale;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.arc(0, 6 * scale, 18 * scale, Math.PI * 1.15, Math.PI * 1.85);
+          ctx.stroke();
+          ctx.restore();
+          return;
+        }
+
+        // Closed / Winking eye
+        if (blinkAmount > 0.72) {
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 5.5 * scale;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          if (s.smile > 0.25) {
+            ctx.arc(0, 4 * scale, 17 * scale, Math.PI * 1.15, Math.PI * 1.85);
+          } else {
+            ctx.moveTo(-17 * scale, 2 * scale);
+            ctx.lineTo(17 * scale, 2 * scale);
+          }
+          ctx.stroke();
+          ctx.restore();
+          return;
+        }
+
+        const openRatio = Math.max(0.15, 1 - blinkAmount);
+        const surpriseBoost = 1 + s.jawOpen * 0.22;
+        const eyeR = 22 * scale * surpriseBoost;
+
+        // White sclera
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, eyeR * 0.92, eyeR * 1.08 * openRatio, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 2.5 * scale;
+        ctx.stroke();
+
+        // Colored Iris (Ice blue for Elsa, Emerald for Anna, Classic dark for Minnie)
+        const pupilX = s.eyeLookX * 6 * scale;
+        const pupilY = s.eyeLookY * 5 * scale;
+        ctx.fillStyle = theme.eyeColor;
+        ctx.beginPath();
+        ctx.ellipse(
+          pupilX,
+          pupilY,
+          eyeR * 0.54,
+          eyeR * 0.64 * Math.min(1, openRatio + 0.2),
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+
+        // Dark Pupil
+        ctx.fillStyle = '#090d16';
+        ctx.beginPath();
+        ctx.arc(pupilX, pupilY, eyeR * 0.3 * Math.min(1, openRatio + 0.2), 0, Math.PI * 2);
+        ctx.fill();
+
+        // Twin catchlight sparkles
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(pupilX - eyeR * 0.2, pupilY - eyeR * 0.22 * openRatio, eyeR * 0.2, 0, Math.PI * 2);
+        ctx.arc(pupilX + eyeR * 0.16, pupilY + eyeR * 0.14 * openRatio, eyeR * 0.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Feminine Eyelashes on outer corner
+        const lashSide = isLeft ? -1 : 1;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 3.2 * scale;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(lashSide * eyeR * 0.85, -eyeR * 0.45 * openRatio);
+        ctx.lineTo(lashSide * (eyeR * 1.18), -eyeR * 0.72 * openRatio);
+        ctx.moveTo(lashSide * eyeR * 0.92, -eyeR * 0.15 * openRatio);
+        ctx.lineTo(lashSide * (eyeR * 1.24), -eyeR * 0.32 * openRatio);
+        ctx.stroke();
+
+        // Sad watery lower eyelid gloss when crying
+        if (s.expression === 'cry') {
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.65)';
+          ctx.beginPath();
+          ctx.ellipse(0, eyeR * 0.6 * openRatio, eyeR * 0.82, 5 * scale, 0, 0, Math.PI);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      drawEyebrows(ctx, scale, theme) {
+        const s = this.state;
+        ctx.strokeStyle = theme.browColor;
+        ctx.lineWidth = 5 * scale;
+        ctx.lineCap = 'round';
+
+        [-1, 1].forEach((side) => {
+          ctx.save();
+          const liftY = -s.jawOpen * 11 * scale - s.browInnerUp * 6 * scale + s.browDown * 6 * scale;
+          ctx.translate(side * 40 * scale, -36 * scale + liftY);
+          const tiltAngle = side * (-s.browInnerUp * 0.38 + s.browDown * 0.35 - s.smile * 0.12);
+          ctx.rotate(tiltAngle);
+
+          ctx.beginPath();
+          ctx.moveTo(-15 * scale, 0);
+          ctx.quadraticCurveTo(0, -5 * scale, 15 * scale, 0);
+          ctx.stroke();
+          ctx.restore();
+        });
+      }
+
+      drawMouth(ctx, x, y, scale, theme) {
+        const s = this.state;
+        ctx.save();
+        ctx.translate(x, y);
+
+        if (s.isChewing || s.expression === 'eat') {
+          // Rhythmic Chewing / Munching Motion!
+          const chewCycle = Math.abs(Math.sin(s.chewPhase));
+          const sideShift = Math.cos(s.chewPhase * 0.5) * 6 * scale;
+          const w = (18 + chewCycle * 8) * scale;
+          const h = (5 + chewCycle * 11) * scale;
+
+          ctx.translate(sideShift, 0);
+          ctx.fillStyle = '#e11d48';
+          ctx.strokeStyle = '#881337';
+          ctx.lineWidth = 3 * scale;
+          ctx.beginPath();
+          ctx.ellipse(0, 2 * scale, w, h, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Cute pink tongue visible during chew
+          ctx.fillStyle = '#fb7185';
+          ctx.beginPath();
+          ctx.ellipse(0, h * 0.45 + 2 * scale, w * 0.55, h * 0.35, 0, 0, Math.PI);
+          ctx.fill();
+        } else if (s.expression === 'cry' || s.frown > 0.45) {
+          const wobble = Math.sin(this.time * 24) * 2.5 * scale;
+          const mouthW = (24 + s.jawOpen * 10) * scale;
+          const mouthH = (9 + s.jawOpen * 16) * scale;
+
+          ctx.fillStyle = '#be123c';
+          ctx.strokeStyle = '#881337';
+          ctx.lineWidth = 3.5 * scale;
+          ctx.beginPath();
+          ctx.moveTo(-mouthW, 6 * scale + wobble);
+          ctx.quadraticCurveTo(0, -11 * scale, mouthW, 6 * scale - wobble);
+          ctx.quadraticCurveTo(0, mouthH, -mouthW, 6 * scale + wobble);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else if (s.jawOpen > 0.38) {
+          const w = (16 + s.smile * 12) * scale;
+          const h = (15 + s.jawOpen * 20) * scale;
+          ctx.fillStyle = '#be123c';
+          ctx.strokeStyle = '#881337';
+          ctx.lineWidth = 3.5 * scale;
+          ctx.beginPath();
+          ctx.ellipse(0, 4 * scale, w, h, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#fb7185';
+          ctx.beginPath();
+          ctx.ellipse(0, h * 0.55 + 4 * scale, w * 0.6, h * 0.35, 0, 0, Math.PI);
+          ctx.fill();
+        } else if (s.smile > 0.22) {
+          const w = (22 + s.smile * 20) * scale;
+          const h = (5 + s.smile * 19) * scale;
+
+          ctx.fillStyle = '#e11d48';
+          ctx.strokeStyle = '#881337';
+          ctx.lineWidth = 3.5 * scale;
+          ctx.beginPath();
+          ctx.moveTo(-w, -2 * scale);
+          ctx.quadraticCurveTo(0, 2 * scale, w, -2 * scale);
+          ctx.quadraticCurveTo(w * 0.85, h * 1.35, 0, h * 1.35);
+          ctx.quadraticCurveTo(-w * 0.85, h * 1.35, -w, -2 * scale);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          if (s.smile > 0.45) {
+            ctx.fillStyle = '#fb7185';
+            ctx.beginPath();
+            ctx.ellipse(0, h * 0.85, w * 0.45, h * 0.35, 0, 0, Math.PI);
+            ctx.fill();
+          }
+        } else {
+          ctx.strokeStyle = '#be123c';
+          ctx.lineWidth = 4 * scale;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-15 * scale, 0);
+          ctx.quadraticCurveTo(0, 8 * scale, 15 * scale, 0);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      drawHandsAndArms(ctx, width, height, torsoCx, torsoCy, scale, theme) {
+        const s = this.state;
+
+        s.hands.forEach((hand, idx) => {
+          const isLeftOnScreen = idx === 0;
+          const sideSign = isLeftOnScreen ? -1 : 1;
+
+          const targetX = hand.active
+            ? width * 0.5 + hand.x * (width * 0.46)
+            : torsoCx + sideSign * 135 * scale;
+          const targetY = hand.active
+            ? height * 0.5 + hand.y * (height * 0.44)
+            : torsoCy + 10 * scale + Math.sin(this.time * 3 + idx) * 8 * scale;
+
+          const shoulderX = torsoCx + sideSign * 64 * scale;
+          const shoulderY = torsoCy - 24 * scale;
+
+          const elbowX = (shoulderX + targetX) * 0.5 + sideSign * 35 * scale;
+          const elbowY = Math.max(shoulderY, targetY) + 45 * scale;
+
+          ctx.save();
+          // Sleeve / Arm color tailored to Elsa, Anna, or Minnie
+          ctx.strokeStyle =
+            this.skinKey === 'elsa'
+              ? '#7dd3fc'
+              : this.skinKey === 'anna'
+              ? '#38bdf8'
+              : '#18181b';
+          ctx.lineWidth = 20 * scale;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(shoulderX, shoulderY);
+          ctx.quadraticCurveTo(elbowX, elbowY, targetX, targetY);
+          ctx.stroke();
+
+          const handScale = scale * (hand.active ? 1.15 : 0.9);
+          this.drawDetailedHand(ctx, targetX, targetY, handScale, theme, hand, isLeftOnScreen);
+          ctx.restore();
+        });
+      }
+
+      drawDetailedHand(ctx, wx, wy, scale, theme, hand, isLeftOnScreen) {
+        ctx.save();
+        ctx.translate(wx, wy);
+        ctx.rotate(isLeftOnScreen ? -0.15 : 0.15);
+
+        const mirror = isLeftOnScreen ? 1 : -1;
+        const fingerSpecs = [
+          { name: 'thumb',  bx: 24 * mirror, by: 6,  angle: 0.72 * mirror,  len: 36, width: 13 },
+          { name: 'index',  bx: 15 * mirror, by: -22, angle: 0.22 * mirror, len: 48, width: 12 },
+          { name: 'middle', bx: 0,           by: -26, angle: 0.0,           len: 54, width: 12.5 },
+          { name: 'ring',   bx: -14 * mirror, by: -23, angle: -0.20 * mirror, len: 48, width: 11.5 },
+          { name: 'pinky',  bx: -26 * mirror, by: -16, angle: -0.42 * mirror, len: 39, width: 10.5 }
+        ];
+
+        fingerSpecs.forEach((spec, fIdx) => {
+          const ext = hand.fingers[fIdx];
+          const currentLen = spec.len * (0.36 + ext * 0.64) * scale;
+          const w = spec.width * scale;
+
+          ctx.save();
+          ctx.translate(spec.bx * scale, spec.by * scale);
+          ctx.rotate(spec.angle * (0.6 + ext * 0.5));
+
+          ctx.fillStyle = theme.handPalm;
+          ctx.strokeStyle = theme.handJoint;
+          ctx.lineWidth = 2.5 * scale;
+          ctx.beginPath();
+          ctx.roundRect(-w * 0.5, -currentLen, w, currentLen + 6 * scale, w * 0.5);
+          ctx.fill();
+          ctx.stroke();
+
+          // Magical fingertip glow when extended
+          if (ext > 0.55) {
+            ctx.fillStyle = theme.handTip;
+            ctx.shadowColor = theme.handTip;
+            ctx.shadowBlur = 8 * scale;
+            ctx.beginPath();
+            ctx.arc(0, -currentLen + w * 0.35, w * 0.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+          }
+          ctx.restore();
+        });
+
+        // Palm Base
+        const palmW = 58 * scale;
+        const palmH = 52 * scale;
+        ctx.fillStyle = theme.handPalm;
+        ctx.strokeStyle = theme.handJoint;
+        ctx.lineWidth = 3 * scale;
+        ctx.beginPath();
+        ctx.roundRect(-palmW * 0.5, -palmH * 0.5, palmW, palmH, 22 * scale);
+        ctx.fill();
+        ctx.stroke();
+
+        // Minnie Mouse's classic 3 black darts on the back of her white cartoon glove!
+        if (this.skinKey === 'minnie') {
+          ctx.strokeStyle = '#18181b';
+          ctx.lineWidth = 2.8 * scale;
+          ctx.lineCap = 'round';
+          [-10, 0, 10].forEach((dx) => {
+            ctx.beginPath();
+            ctx.moveTo(dx * scale, -8 * scale);
+            ctx.lineTo(dx * 1.2 * scale, 10 * scale);
+            ctx.stroke();
+          });
+        } else {
+          // Glowing magic palm swirl for Elsa/Anna
+          ctx.fillStyle = theme.handJoint;
+          ctx.beginPath();
+          ctx.arc(0, 2 * scale, 11 * scale, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 4. MEDIAPIPE COMPUTER VISION & GESTURE ANALYZER
+     * =========================================================================
+     */
+    class MagicMirrorApp {
+      constructor() {
+        this.sound = new SoundEngine();
+        this.particles = new ParticleSystem();
+        this.character = new CharacterRenderer(this.particles);
+
+        this.stageCanvas = document.getElementById('stageCanvas');
+        this.stageCtx = this.stageCanvas.getContext('2d');
+        this.webcamVideo = document.getElementById('webcamVideo');
+        this.overlayCanvas = document.getElementById('overlayCanvas');
+        this.overlayCtx = this.overlayCanvas.getContext('2d');
+
+        this.faceLandmarker = null;
+        this.handLandmarker = null;
+        this.isCameraMode = false;
+        this.isRunning = false;
+        this.isMirrored = true; // Dedicated Mirror Toggle State!
+        this.lastVideoTime = -1;
+        this.lastFrameTime = performance.now();
+
+        // Gesture, Chewing & Finger Counting Stability Buffers
+        this.lastHandDist = null;
+        this.clapCooldown = 0;
+        this.stableFingerCount = -1;
+        this.pendingFingerCount = -1;
+        this.fingerStableFrames = 0;
+        this.calloutTimeout = null;
+
+        // Chewing / Eating cycle tracker
+        this.jawCycleCount = 0;
+        this.wasJawOpen = false;
+        this.lastJawToggleTime = 0;
+        this.chewingActiveUntil = 0;
+        this.demoEatTimeout = null;
+
+        this.puppetTarget = {
+          headX: 0,
+          headY: 0,
+          headYaw: 0,
+          headPitch: 0,
+          headRoll: 0,
+          eyeBlinkLeft: 0,
+          eyeBlinkRight: 0,
+          eyeLookX: 0,
+          eyeLookY: 0,
+          browInnerUp: 0,
+          browDown: 0,
+          smile: 0,
+          frown: 0,
+          jawOpen: 0,
+          isChewing: false,
+          expression: 'neutral',
+          hands: [
+            { active: false, x: -0.35, y: 0.25, fingers: [1, 1, 1, 1, 1], scale: 1, spread: 0.3 },
+            { active: false, x: 0.35, y: 0.25, fingers: [1, 1, 1, 1, 1], scale: 1, spread: 0.3 }
+          ]
+        };
+
+        this.bindEvents();
+        this.handleResize();
+        this.startRenderLoop();
+      }
+
+      bindEvents() {
+        window.addEventListener('resize', () => this.handleResize());
+
+        document.getElementById('startCameraBtn').addEventListener('click', () => this.initCameraAndVision());
+        document.getElementById('startDemoBtn').addEventListener('click', () => this.startDemoMode());
+
+        // Sound effects mute
+        document.getElementById('muteBtn').addEventListener('click', () => {
+          this.sound.init();
+          const muted = this.sound.toggleMute();
+          document.getElementById('soundOnIcon').classList.toggle('hidden', muted);
+          document.getElementById('soundOffIcon').classList.toggle('hidden', !muted);
+        });
+
+        // Spoken Voice (TTS) Toggle
+        document.getElementById('voiceToggleBtn').addEventListener('click', () => {
+          this.sound.init();
+          this.sound.voiceMuted = !this.sound.voiceMuted;
+          const vm = this.sound.voiceMuted;
+          document.getElementById('voiceOnIcon').classList.toggle('hidden', vm);
+          document.getElementById('voiceOffIcon').classList.toggle('hidden', !vm);
+          document.getElementById('voiceStatusLabel').textContent = vm ? 'Voice: OFF' : 'Voice: ON';
+        });
+
+        // Dedicated Camera Mirror Flip Button (Top Bar + PiP Quick Flip)
+        const toggleMirror = () => {
+          this.isMirrored = !this.isMirrored;
+          this.webcamVideo.style.transform = this.isMirrored ? 'scaleX(-1)' : 'scaleX(1)';
+          document.getElementById('mirrorFlipLabel').textContent = this.isMirrored ? 'Mirror: ON' : 'Mirror: OFF';
+          document.getElementById('pipMirrorBadge').textContent = this.isMirrored ? 'Mirrored' : 'Normal Cam';
+          this.showCallout('⇄', this.isMirrored ? 'Camera Mirrored' : 'Normal Camera View', 1100);
+        };
+        document.getElementById('mirrorFlipBtn').addEventListener('click', toggleMirror);
+        document.getElementById('pipMirrorQuickBtn').addEventListener('click', toggleMirror);
+
+        // Fullscreen Toggle Button
+        const fsBtn = document.getElementById('fullscreenBtn');
+        fsBtn.addEventListener('click', async () => {
+          try {
+            if (!document.fullscreenElement) {
+              await document.documentElement.requestFullscreen();
+            } else {
+              await document.exitFullscreen();
+            }
+          } catch (err) {
+            this.showCallout('🖥️', 'Fullscreen blocked by preview frame', 1400);
+          }
+        });
+
+        document.addEventListener('fullscreenchange', () => {
+          const isFs = Boolean(document.fullscreenElement);
+          document.getElementById('fsEnterIcon').classList.toggle('hidden', isFs);
+          document.getElementById('fsExitIcon').classList.toggle('hidden', !isFs);
+          document.getElementById('fullscreenLabel').textContent = isFs ? 'Exit Fullscreen' : 'Fullscreen';
+          this.handleResize();
+        });
+
+        document.getElementById('volumeSlider').addEventListener('input', (e) => {
+          this.sound.init();
+          this.sound.setVolume(e.target.value);
+        });
+
+        document.getElementById('togglePipBtn').addEventListener('click', () => {
+          const pip = document.getElementById('pipContainer');
+          pip.classList.toggle('hidden');
+        });
+
+        document.getElementById('switchModeBtn').addEventListener('click', () => {
+          if (this.isCameraMode) {
+            this.startDemoMode();
+          } else {
+            this.initCameraAndVision();
+          }
+        });
+
+        // Skin switcher buttons (Elsa, Anna, Minnie Mouse)
+        document.querySelectorAll('.skin-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            this.sound.init();
+            this.sound.playGestureChime();
+            const skin = btn.dataset.skin;
+            this.character.setSkin(skin);
+
+            document.querySelectorAll('.skin-btn').forEach((b) => {
+              b.classList.remove(
+                'bg-sky-500/30', 'border-sky-400/60',
+                'bg-amber-500/30', 'border-amber-400/60',
+                'bg-pink-500/30', 'border-pink-400/60',
+                'text-white', 'shadow-lg'
+              );
+              b.classList.add('text-slate-300', 'border-transparent');
+            });
+
+            const activeClasses =
+              skin === 'elsa'
+                ? ['bg-sky-500/30', 'border-sky-400/60']
+                : skin === 'anna'
+                ? ['bg-amber-500/30', 'border-amber-400/60']
+                : ['bg-pink-500/30', 'border-pink-400/60'];
+
+            btn.classList.add(...activeClasses, 'text-white', 'shadow-lg');
+            btn.classList.remove('text-slate-300', 'border-transparent');
+          });
+        });
+
+        // Demo Mode Interactive Triggers
+        document.querySelectorAll('[data-demo-expr]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            this.sound.init();
+            const expr = btn.dataset.demoExpr;
+            this.applyDemoExpression(expr);
+          });
+        });
+
+        document.querySelector('[data-demo-gesture="clap"]').addEventListener('click', () => {
+          this.sound.init();
+          this.triggerClapCelebration(this.stageCanvas.width * 0.5, this.stageCanvas.height * 0.45);
+        });
+
+        document.getElementById('demoFingerSlider').addEventListener('input', (e) => {
+          this.sound.init();
+          const count = parseInt(e.target.value, 10);
+          document.getElementById('demoFingerVal').textContent = count;
+          this.applyDemoFingerCount(count);
+        });
+
+        // Clicking on canvas near floating snack feeds the character!
+        this.stageCanvas.addEventListener('pointerdown', (e) => {
+          if (!this.isRunning) return;
+          this.sound.init();
+          const sn = this.character.snack;
+          if (sn.active && sn.beingEaten === 0) {
+            const sx = window.innerWidth * 0.5 + sn.x * window.innerWidth * 0.5;
+            const sy = window.innerHeight * 0.46 + sn.y * window.innerHeight * 0.5;
+            if (Math.hypot(e.clientX - sx, e.clientY - sy) < 65) {
+              this.applyDemoExpression('eat');
+            }
+          }
+        });
+
+        // Pointer tracking for Demo Mode head & gaze movement
+        window.addEventListener('pointermove', (e) => {
+          if (!this.isCameraMode && this.isRunning) {
+            const nx = (e.clientX / window.innerWidth) * 2 - 1;
+            const ny = (e.clientY / window.innerHeight) * 2 - 1;
+            this.puppetTarget.headX = nx * 0.6;
+            this.puppetTarget.headY = ny * 0.5;
+            this.puppetTarget.headYaw = nx * 0.65;
+            this.puppetTarget.headPitch = ny * 0.55;
+            this.puppetTarget.headRoll = nx * 0.2;
+            this.puppetTarget.eyeLookX = nx * 0.8;
+            this.puppetTarget.eyeLookY = ny * 0.8;
+          }
+        });
+      }
+
+      handleResize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this.stageCanvas.width = window.innerWidth * dpr;
+        this.stageCanvas.height = window.innerHeight * dpr;
+        this.stageCtx.setTransform(1, 0, 0, 1, 0, 0);
+        this.stageCtx.scale(dpr, dpr);
+      }
+
+      updateLoading(percent, text) {
+        const box = document.getElementById('loadingBox');
+        box.classList.remove('hidden');
+        document.getElementById('loadingBar').style.width = `${percent}%`;
+        document.getElementById('loadingPercent').textContent = `${percent}%`;
+        document.getElementById('loadingStatus').textContent = text;
+      }
+
+      async initCameraAndVision() {
+        this.sound.init();
+        document.getElementById('errorNotice').classList.add('hidden');
+        this.updateLoading(15, 'Requesting webcam access...');
+
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: 'user' },
+            audio: false
+          });
+          this.webcamVideo.srcObject = stream;
+          await new Promise((resolve) => {
+            this.webcamVideo.onloadedmetadata = () => {
+              this.webcamVideo.play();
+              resolve();
+            };
+          });
+
+          this.overlayCanvas.width = this.webcamVideo.videoWidth || 640;
+          this.overlayCanvas.height = this.webcamVideo.videoHeight || 480;
+
+          if (!this.faceLandmarker || !this.handLandmarker) {
+            this.updateLoading(45, 'Loading MediaPipe Vision WASM...');
+            const vision = await FilesetResolver.forVisionTasks(
+              'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+            );
+
+            // Suppress harmless TensorFlow Lite C++ INFO logs routed to console.error by WASM
+            const originalConsoleError = console.error;
+            console.error = (...args) => {
+              if (typeof args[0] === 'string' && args[0].includes('TensorFlow Lite XNNPACK delegate')) {
+                return;
+              }
+              originalConsoleError.apply(console, args);
+            };
+
+            try {
+              this.updateLoading(70, 'Loading Face Expression AI...');
+              this.faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
+                baseOptions: {
+                  modelAssetPath:
+                    'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+                  delegate: 'CPU'
+                },
+                outputFaceBlendshapes: true,
+                runningMode: 'VIDEO',
+                numFaces: 1
+              });
+
+              this.updateLoading(90, 'Loading Hand & Finger AI...');
+              this.handLandmarker = await HandLandmarker.createFromOptions(vision, {
+                baseOptions: {
+                  modelAssetPath:
+                    'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+                  delegate: 'CPU'
+                },
+                runningMode: 'VIDEO',
+                numHands: 2
+              });
+            } finally {
+              console.error = originalConsoleError;
+            }
+          }
+
+          this.updateLoading(100, 'Ready!');
+          this.isCameraMode = true;
+          this.isRunning = true;
+
+          // Reveal HUD & PiP preview
+          document.getElementById('startOverlay').classList.add('hidden');
+          document.getElementById('topHud').classList.remove('opacity-0');
+          document.getElementById('bottomDock').classList.remove('opacity-0');
+          document.getElementById('pipContainer').classList.remove('hidden');
+          document.getElementById('demoToolbar').classList.add('hidden');
+
+          document.getElementById('trackingDot').className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+          document.getElementById('trackingModeLabel').textContent = 'AI Camera Active';
+          document.getElementById('switchModeText').textContent = 'Demo Mode';
+        } catch (err) {
+          console.warn('Camera/MediaPipe initialization fallback:', err);
+          document.getElementById('loadingBox').classList.add('hidden');
+          document.getElementById('errorNotice').classList.remove('hidden');
+          document.getElementById('errorDetail').textContent =
+            err.name === 'NotAllowedError'
+              ? 'Camera permission was blocked. Click "Try Demo / Mouse Mode" to play right away!'
+              : 'Could not start webcam (' + err.message + '). Try Demo / Mouse Mode instead!';
+        }
+      }
+
+      startDemoMode() {
+        this.sound.init();
+        if (this.webcamVideo.srcObject) {
+          this.webcamVideo.srcObject.getTracks().forEach((t) => t.stop());
+          this.webcamVideo.srcObject = null;
+        }
+
+        this.isCameraMode = false;
+        this.isRunning = true;
+
+        document.getElementById('startOverlay').classList.add('hidden');
+        document.getElementById('topHud').classList.remove('opacity-0');
+        document.getElementById('bottomDock').classList.remove('opacity-0');
+        document.getElementById('pipContainer').classList.add('hidden');
+        document.getElementById('demoToolbar').classList.remove('hidden');
+
+        document.getElementById('trackingDot').className = 'w-2 h-2 rounded-full bg-purple-400 animate-pulse';
+        document.getElementById('trackingModeLabel').textContent = 'Interactive Demo Mode';
+        document.getElementById('switchModeText').textContent = 'Use Camera';
+
+        this.applyDemoFingerCount(5);
+        this.applyDemoExpression('smile');
+      }
+
+      applyDemoExpression(expr) {
+        const t = this.puppetTarget;
+        clearTimeout(this.demoEatTimeout);
+        t.smile = 0;
+        t.frown = 0;
+        t.jawOpen = 0;
+        t.browInnerUp = 0;
+        t.eyeBlinkLeft = 0;
+        t.eyeBlinkRight = 0;
+        t.isChewing = false;
+        t.expression = expr;
+
+        if (expr === 'smile') {
+          t.smile = 0.92;
+          this.sound.playSmile();
+          this.updateExpressionUI('😊', 'Big Smile');
+          this.particles.spawnBurst(
+            window.innerWidth * 0.5,
+            window.innerHeight * 0.42,
+            this.character.skinKey === 'elsa' ? 'snowflakes' : 'hearts',
+            16
+          );
+        } else if (expr === 'cry') {
+          t.frown = 0.85;
+          t.browInnerUp = 0.85;
+          t.jawOpen = 0.35;
+          this.sound.playCry();
+          this.updateExpressionUI('😢', 'Crying');
+        } else if (expr === 'surprise') {
+          t.jawOpen = 0.9;
+          t.browInnerUp = 0.7;
+          this.sound.playSurprise();
+          this.updateExpressionUI('😮', 'Surprised!');
+        } else if (expr === 'wink') {
+          t.smile = 0.75;
+          t.eyeBlinkLeft = 1.0;
+          this.sound.playGestureChime();
+          this.updateExpressionUI('😉', 'Playful Wink');
+        } else if (expr === 'eat') {
+          t.isChewing = true;
+          t.smile = 0.45;
+          const snackName = CHARACTER_THEMES[this.character.skinKey].snackName;
+          this.updateExpressionUI('😋', 'Eating & Chewing!');
+          this.showCallout('🍪', `Yum! ${snackName}!`, 1700);
+          this.sound.playChew();
+          const chewInterval = setInterval(() => this.sound.playChew(), 360);
+          this.demoEatTimeout = setTimeout(() => {
+            clearInterval(chewInterval);
+            t.isChewing = false;
+            t.expression = 'smile';
+            t.smile = 0.85;
+            this.updateExpressionUI('😊', 'Yummy!');
+          }, 2100);
+        }
+      }
+
+      applyDemoFingerCount(count) {
+        const leftCount = Math.min(5, count);
+        const rightCount = Math.max(0, count - 5);
+        const order = [1, 2, 3, 4, 0];
+
+        const makeFingers = (c) => {
+          const arr = [0, 0, 0, 0, 0];
+          for (let i = 0; i < c; i++) {
+            arr[order[i]] = 1;
+          }
+          return arr;
+        };
+
+        this.puppetTarget.hands[0] = {
+          active: leftCount > 0,
+          x: -0.36,
+          y: 0.12,
+          fingers: makeFingers(leftCount),
+          scale: 1,
+          spread: 0.3
+        };
+        this.puppetTarget.hands[1] = {
+          active: rightCount > 0 || count === 0,
+          x: 0.36,
+          y: 0.12,
+          fingers: makeFingers(rightCount),
+          scale: 1,
+          spread: 0.3
+        };
+
+        this.handleFingerCountChange(count, count === 2 ? '✌️ Peace / 2 Fingers' : `🖐️ ${count} Finger${count === 1 ? '' : 's'}`);
+      }
+
+      updateExpressionUI(emoji, label) {
+        document.getElementById('expressionEmoji').textContent = emoji;
+        document.getElementById('expressionText').textContent = label;
+      }
+
+      showCallout(icon, text, duration = 1600) {
+        const box = document.getElementById('floatingCallout');
+        const inner = document.getElementById('calloutInner');
+        document.getElementById('calloutIcon').textContent = icon;
+        document.getElementById('calloutText').textContent = text;
+
+        box.classList.remove('hidden');
+        inner.classList.remove('badge-pop');
+        void inner.offsetWidth;
+        inner.classList.add('badge-pop');
+
+        clearTimeout(this.calloutTimeout);
+        this.calloutTimeout = setTimeout(() => {
+          box.classList.add('hidden');
+        }, duration);
+      }
+
+      handleFingerCountChange(totalFingers, gestureLabel) {
+        document.getElementById('fingerCountMini').textContent = totalFingers;
+        document.getElementById('handGestureText').textContent = gestureLabel;
+
+        if (totalFingers !== this.stableFingerCount) {
+          this.stableFingerCount = totalFingers;
+          // Speak the number aloud via Web Speech API + play marimba note!
+          this.sound.speakNumber(totalFingers);
+          if (totalFingers > 0) {
+            this.sound.playFingerCount(totalFingers);
+          }
+          const icon =
+            totalFingers === 0
+              ? '✊'
+              : totalFingers === 2
+              ? '✌️'
+              : totalFingers === 5
+              ? '🖐️'
+              : totalFingers === 10
+              ? '🙌'
+              : '☝️';
+          this.showCallout(icon, `${totalFingers} Finger${totalFingers === 1 ? '' : 's'}!`, 1400);
+        }
+      }
+
+      triggerClapCelebration(x, y) {
+        this.sound.playClap();
+        this.character.state.clapPulse = 1.0;
+        this.particles.spawnShockwave(x, y, '#fbbf24');
+        this.particles.spawnShockwave(x, y, '#ec4899');
+        this.particles.spawnBurst(
+          x,
+          y,
+          this.character.skinKey === 'elsa' ? 'snowflakes' : 'confetti',
+          28
+        );
+        document.getElementById('handGestureText').textContent = '👏 Clapping!';
+        this.showCallout('👏', 'Awesome Clap!', 1400);
+      }
+
+      mapX(rawX) {
+        return this.isMirrored ? 1 - rawX : rawX;
+      }
+
+      processVisionFrame() {
+        if (!this.isCameraMode || !this.faceLandmarker || !this.handLandmarker) return;
+        if (this.webcamVideo.readyState < 2) return;
+
+        const now = performance.now();
+        if (this.webcamVideo.currentTime === this.lastVideoTime) return;
+        this.lastVideoTime = this.webcamVideo.currentTime;
+
+        const faceResults = this.faceLandmarker.detectForVideo(this.webcamVideo, now);
+        const handResults = this.handLandmarker.detectForVideo(this.webcamVideo, now);
+
+        const oCtx = this.overlayCtx;
+        const ow = this.overlayCanvas.width;
+        const oh = this.overlayCanvas.height;
+        oCtx.clearRect(0, 0, ow, oh);
+
+        let mappedNoseX = 0.5;
+        let mappedMouthY = 0.6;
+
+        // 1. PROCESS FACE LANDMARKS, CHEWING CYCLES & BLENDSHAPES
+        if (faceResults.faceLandmarks && faceResults.faceLandmarks.length > 0) {
+          const lm = faceResults.faceLandmarks[0];
+          const nose = lm[1];
+          const mouthCenter = lm[13];
+          const leftCheek = lm[234];
+          const rightCheek = lm[454];
+          const forehead = lm[10];
+          const chin = lm[152];
+
+          mappedNoseX = this.mapX(nose.x);
+          mappedMouthY = mouthCenter.y;
+
+          this.puppetTarget.headX = (mappedNoseX - 0.5) * 2.2;
+          this.puppetTarget.headY = (nose.y - 0.5) * 2.0;
+
+          const faceMidX = (leftCheek.x + rightCheek.x) * 0.5;
+          const faceWidth = Math.hypot(rightCheek.x - leftCheek.x, rightCheek.y - leftCheek.y) || 0.2;
+          const rawYaw = ((faceMidX - nose.x) / faceWidth) * 2.4;
+          this.puppetTarget.headYaw = this.isMirrored ? rawYaw : -rawYaw;
+
+          const faceMidY = (forehead.y + chin.y) * 0.5;
+          const faceHeight = Math.hypot(chin.x - forehead.x, chin.y - forehead.y) || 0.25;
+          this.puppetTarget.headPitch = ((nose.y - faceMidY) / faceHeight) * 2.2;
+
+          const leftEyeOuter = lm[33];
+          const rightEyeOuter = lm[263];
+          const rawRoll = -Math.atan2(rightEyeOuter.y - leftEyeOuter.y, rightEyeOuter.x - leftEyeOuter.x);
+          this.puppetTarget.headRoll = this.isMirrored ? rawRoll : -rawRoll;
+
+          // Draw subtle face mesh dots on PiP preview respecting mirror toggle
+          oCtx.fillStyle = '#38bdf8';
+          for (let i = 0; i < lm.length; i += 8) {
+            oCtx.beginPath();
+            oCtx.arc(this.mapX(lm[i].x) * ow, lm[i].y * oh, 1.5, 0, Math.PI * 2);
+            oCtx.fill();
+          }
+
+          if (faceResults.faceBlendshapes && faceResults.faceBlendshapes.length > 0) {
+            const cats = faceResults.faceBlendshapes[0].categories;
+            const bs = {};
+            for (const c of cats) bs[c.categoryName] = c.score;
+
+            const blinkL = this.isMirrored ? (bs.eyeBlinkRight || 0) : (bs.eyeBlinkLeft || 0);
+            const blinkR = this.isMirrored ? (bs.eyeBlinkLeft || 0) : (bs.eyeBlinkRight || 0);
+            this.puppetTarget.eyeBlinkLeft = blinkL > 0.45 ? Math.min(1, (blinkL - 0.2) * 1.4) : blinkL * 0.5;
+            this.puppetTarget.eyeBlinkRight = blinkR > 0.45 ? Math.min(1, (blinkR - 0.2) * 1.4) : blinkR * 0.5;
+
+            const smileAvg = ((bs.mouthSmileLeft || 0) + (bs.mouthSmileRight || 0)) * 0.5;
+            const frownAvg = ((bs.mouthFrownLeft || 0) + (bs.mouthFrownRight || 0)) * 0.5;
+            const browInner = bs.browInnerUp || 0;
+            const jaw = bs.jawOpen || 0;
+
+            // Detect repeated jaw open/close chewing cycles!
+            const jawIsOpenNow = jaw > 0.26;
+            if (jawIsOpenNow !== this.wasJawOpen) {
+              this.wasJawOpen = jawIsOpenNow;
+              if (now - this.lastJawToggleTime < 850) {
+                this.jawCycleCount++;
+                if (this.jawCycleCount >= 3) {
+                  this.chewingActiveUntil = now + 1300;
+                }
+              } else {
+                this.jawCycleCount = 1;
+              }
+              this.lastJawToggleTime = now;
+            }
+
+            this.puppetTarget.smile = Math.min(1, smileAvg * 1.35);
+            this.puppetTarget.frown = Math.min(1, frownAvg * 1.5);
+            this.puppetTarget.browInnerUp = browInner;
+            this.puppetTarget.browDown = ((bs.browDownLeft || 0) + (bs.browDownRight || 0)) * 0.5;
+            this.puppetTarget.jawOpen = Math.min(1, jaw * 1.3);
+
+            const lookOutL = bs.eyeLookOutLeft || 0;
+            const lookInL = bs.eyeLookInLeft || 0;
+            const rawLookX = (lookOutL - lookInL) * 1.2;
+            this.puppetTarget.eyeLookX = this.isMirrored ? rawLookX : -rawLookX;
+            this.puppetTarget.eyeLookY = ((bs.eyeLookDownLeft || 0) - (bs.eyeLookUpLeft || 0)) * 1.2;
+
+            // Check if chewing is active (either jaw rhythm or hand feeding mouth below)
+            const isChewingNow = now < this.chewingActiveUntil;
+            this.puppetTarget.isChewing = isChewingNow;
+
+            if (isChewingNow) {
+              this.puppetTarget.expression = 'eat';
+              this.updateExpressionUI('😋', 'Eating & Chewing!');
+              this.sound.playChew();
+            } else if (smileAvg > 0.45) {
+              this.puppetTarget.expression = 'smile';
+              this.updateExpressionUI('😊', 'Smiling!');
+              this.sound.playSmile();
+              if (Math.random() < 0.08) {
+                this.particles.spawnBurst(
+                  (this.stageCanvas.width / (window.devicePixelRatio || 1)) * 0.5,
+                  (this.stageCanvas.height / (window.devicePixelRatio || 1)) * 0.38,
+                  this.character.skinKey === 'elsa' ? 'snowflakes' : 'hearts',
+                  5
+                );
+              }
+            } else if (frownAvg > 0.35 || (browInner > 0.52 && smileAvg < 0.2)) {
+              this.puppetTarget.expression = 'cry';
+              this.updateExpressionUI('😢', 'Crying');
+              this.sound.playCry();
+            } else if (jaw > 0.45) {
+              this.puppetTarget.expression = 'surprise';
+              this.updateExpressionUI('😮', 'Surprised!');
+              this.sound.playSurprise();
+            } else if ((blinkL > 0.65 && blinkR < 0.25) || (blinkR > 0.65 && blinkL < 0.25)) {
+              this.puppetTarget.expression = 'wink';
+              this.updateExpressionUI('😉', 'Winking');
+            } else {
+              this.puppetTarget.expression = 'neutral';
+              this.updateExpressionUI('🙂', 'Mirroring');
+            }
+          }
+        }
+
+        // 2. PROCESS HAND LANDMARKS, FINGER COUNTING, FEEDING MOUTH & CLAP DETECTION
+        this.puppetTarget.hands[0].active = false;
+        this.puppetTarget.hands[1].active = false;
+
+        let totalFingers = 0;
+        const activeWristPositions = [];
+
+        if (handResults.landmarks && handResults.landmarks.length > 0) {
+          handResults.landmarks.forEach((hlm) => {
+            const wrist = hlm[0];
+            const indexTip = hlm[8];
+            const mappedWristX = this.mapX(wrist.x);
+            const mappedTipX = this.mapX(indexTip.x);
+            const slotIdx = mappedWristX < 0.5 ? 0 : 1;
+
+            // If user brings hand/fingertips close to their mouth, trigger eating/chewing!
+            const distToMouth = Math.hypot(mappedTipX - mappedNoseX, indexTip.y - mappedMouthY);
+            if (distToMouth < 0.13) {
+              this.chewingActiveUntil = now + 1200;
+              this.puppetTarget.isChewing = true;
+              this.puppetTarget.expression = 'eat';
+              this.updateExpressionUI('😋', 'Yum! Snack Time!');
+              this.sound.playChew();
+            }
+
+            const fingers = this.measureFingerExtensions(hlm);
+            const extendedCount = fingers.reduce((sum, val) => sum + (val > 0.6 ? 1 : 0), 0);
+            totalFingers += extendedCount;
+
+            this.puppetTarget.hands[slotIdx] = {
+              active: true,
+              x: (mappedWristX - 0.5) * 2.1,
+              y: (wrist.y - 0.5) * 2.0,
+              fingers,
+              scale: 1,
+              spread: 0.35
+            };
+
+            activeWristPositions.push({ x: mappedWristX, y: wrist.y, fingers });
+            this.drawHandSkeletonPreview(oCtx, hlm, ow, oh);
+          });
+
+          // Debounce finger count (~0.45s stability) before speaking & chiming
+          if (totalFingers === this.pendingFingerCount) {
+            this.fingerStableFrames++;
+            if (this.fingerStableFrames === 12) {
+              let label = `${totalFingers} Finger${totalFingers === 1 ? '' : 's'}`;
+              if (totalFingers === 0) label = '✊ Fist (0)';
+              else if (totalFingers === 2) label = '✌️ 2 Fingers';
+              else if (totalFingers === 5) label = '🖐️ High Five (5)';
+              else if (totalFingers === 10) label = '🙌 All 10 Fingers!';
+
+              this.handleFingerCountChange(totalFingers, label);
+            }
+          } else {
+            this.pendingFingerCount = totalFingers;
+            this.fingerStableFrames = 0;
+          }
+
+          // Detect Two-Hand Clap!
+          if (activeWristPositions.length === 2) {
+            const dist = Math.hypot(
+              activeWristPositions[0].x - activeWristPositions[1].x,
+              activeWristPositions[0].y - activeWristPositions[1].y
+            );
+            if (this.lastHandDist !== null) {
+              const closingSpeed = this.lastHandDist - dist;
+              if (dist < 0.19 && closingSpeed > 0.015 && this.clapCooldown <= 0) {
+                const midX = ((activeWristPositions[0].x + activeWristPositions[1].x) * 0.5) * window.innerWidth;
+                const midY = ((activeWristPositions[0].y + activeWristPositions[1].y) * 0.5) * window.innerHeight;
+                this.triggerClapCelebration(midX, midY);
+                this.clapCooldown = 18;
+              }
+            }
+            this.lastHandDist = dist;
+          } else {
+            this.lastHandDist = null;
+          }
+        } else {
+          this.lastHandDist = null;
+          document.getElementById('handGestureText').textContent = 'Show Hands';
+          document.getElementById('fingerCountMini').textContent = '0';
+        }
+
+        if (this.clapCooldown > 0) this.clapCooldown--;
+      }
+
+      measureFingerExtensions(lm) {
+        // Landmark indices:
+        // Wrist = 0
+        // Thumb: CMC=1, MCP=2, IP=3, TIP=4
+        // Index: MCP=5, PIP=6, DIP=7, TIP=8
+        // Middle: MCP=9, PIP=10, DIP=11, TIP=12
+        // Ring: MCP=13, PIP=14, DIP=15, TIP=16
+        // Pinky: MCP=17, PIP=18, DIP=19, TIP=20
+        const wrist = lm[0];
+        const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+        // Thumb extension measured by distance from thumb tip (4) to pinky MCP (17) vs thumb IP (3) to pinky MCP (17)
+        const thumbTipToPinky = dist(lm[4], lm[17]);
+        const thumbIpToPinky = dist(lm[3], lm[17]);
+        const thumbExt = thumbTipToPinky > thumbIpToPinky * 1.15 ? 1 : 0;
+
+        // Other 4 fingers measured by tip-to-wrist vs PIP-to-wrist distance (orientation invariant!)
+        const checkFinger = (tipIdx, pipIdx) => {
+          const tipDist = dist(lm[tipIdx], wrist);
+          const pipDist = dist(lm[pipIdx], wrist);
+          return tipDist > pipDist * 1.12 ? 1 : 0;
+        };
+
+        return [
+          thumbExt,
+          checkFinger(8, 6),   // Index
+          checkFinger(12, 10), // Middle
+          checkFinger(16, 14), // Ring
+          checkFinger(20, 18)  // Pinky
+        ];
+      }
+
+      drawHandSkeletonPreview(ctx, lm, w, h) {
+        const connections = [
+          [0, 1], [1, 2], [2, 3], [3, 4],
+          [0, 5], [5, 6], [6, 7], [7, 8],
+          [5, 9], [9, 10], [10, 11], [11, 12],
+          [9, 13], [13, 14], [14, 15], [15, 16],
+          [13, 17], [17, 18], [18, 19], [19, 20], [0, 17]
+        ];
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2;
+        connections.forEach(([a, b]) => {
+          ctx.beginPath();
+          ctx.moveTo(this.mapX(lm[a].x) * w, lm[a].y * h);
+          ctx.lineTo(this.mapX(lm[b].x) * w, lm[b].y * h);
+          ctx.stroke();
+        });
+
+        ctx.fillStyle = '#ec4899';
+        lm.forEach((pt) => {
+          ctx.beginPath();
+          ctx.arc(this.mapX(pt.x) * w, pt.y * h, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      startRenderLoop() {
+        const loop = (now) => {
+          const dt = Math.min(0.05, (now - this.lastFrameTime) / 1000);
+          this.lastFrameTime = now;
+
+          if (this.isCameraMode && this.isRunning) {
+            this.processVisionFrame();
+          }
+
+          this.character.update(this.puppetTarget, dt);
+          this.character.render(this.stageCtx, window.innerWidth, window.innerHeight);
+          this.particles.updateAndDraw(this.stageCtx);
+
+          requestAnimationFrame(loop);
+        };
+        requestAnimationFrame(loop);
+      }
+    }
+
+    // Boot application when DOM is ready
+    window.addEventListener('DOMContentLoaded', () => {
+      window.magicMirrorApp = new MagicMirrorApp();
+    });
+  </script>
+</body>
+</html>
