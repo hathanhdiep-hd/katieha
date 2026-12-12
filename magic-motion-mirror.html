@@ -1962,7 +1962,7 @@
         function drawCameraPip(W, H) {
             if (!state.cameraActive || !state.showPip || video.readyState < 2) return;
 
-            const pipW = W < 640 ? 110 : 155;
+            const pipW = W < 640 ? 220 : 310;
             const pipH = pipW * 0.75;
             const pad = 16;
             const x = W - pipW - pad;
