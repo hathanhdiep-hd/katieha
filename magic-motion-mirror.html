@@ -1,0 +1,2079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Magic Motion Mirror - Interactive Cartoon Play!</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Fredoka for friendly rounded kids typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- TensorFlow.js & MoveNet Pose Detection -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-core@4.17.0/dist/tf-core.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-converter@4.17.0/dist/tf-converter.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-webgl@4.17.0/dist/tf-backend-webgl.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/pose-detection@2.1.3/dist/pose-detection.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Fredoka', sans-serif;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+            background-color: #1e1b4b;
+        }
+
+        /* Tactile 3D Toy Buttons */
+        .toy-btn {
+            transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease;
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.25);
+        }
+        .toy-btn:active {
+            transform: translateY(4px) scale(0.97);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+        }
+        .toy-btn-active {
+            transform: translateY(-2px) scale(1.05);
+            box-shadow: 0 8px 0 rgba(0, 0, 0, 0.3), 0 0 20px rgba(255, 255, 255, 0.6);
+        }
+
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-10px) rotate(3deg); }
+        }
+        .animate-float {
+            animation: floatSlow 3.5s ease-in-out infinite;
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 8px 0 #15803d, 0 0 25px rgba(74, 222, 128, 0.6); }
+            50% { box-shadow: 0 8px 0 #15803d, 0 0 45px rgba(74, 222, 128, 0.95); }
+        }
+        .btn-start-glow {
+            animation: pulseGlow 2s infinite;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen relative flex flex-col justify-between">
+
+    <!-- Hidden Raw Webcam Video Element -->
+    <video id="webcam" playsinline muted class="hidden"></video>
+
+    <!-- Main Fullscreen Interactive Cartoon Canvas -->
+    <canvas id="stageCanvas" class="absolute inset-0 w-full h-full block z-0"></canvas>
+
+    <!-- Top Floating HUD Bar -->
+    <header class="relative z-20 flex flex-wrap items-center justify-between gap-2 p-3 sm:p-5 pointer-events-none">
+        <!-- Star / Bubble Pop Score Counter -->
+        <div class="pointer-events-auto flex items-center gap-3 bg-white/95 backdrop-blur-md px-4 py-2 sm:px-5 sm:py-2.5 rounded-full border-4 border-amber-400 shadow-xl">
+            <span class="text-2xl sm:text-3xl">⭐</span>
+            <div>
+                <div class="text-xs font-bold uppercase tracking-wider text-amber-600 leading-none">Stars Popped</div>
+                <div id="scoreDisplay" class="text-2xl sm:text-3xl font-bold text-slate-800 leading-tight">0</div>
+            </div>
+        </div>
+
+        <!-- Status Pill -->
+        <div id="trackingBadge" class="hidden sm:flex items-center gap-2 bg-indigo-950/80 text-white backdrop-blur-md px-4 py-2 rounded-full border-2 border-indigo-400/50 text-sm font-semibold shadow-lg">
+            <span id="trackingDot" class="w-3 h-3 rounded-full bg-amber-400 animate-pulse"></span>
+            <span id="trackingText">Demo Dance Mode</span>
+        </div>
+
+        <!-- Quick Utility Controls (Joints, Mirror, Camera Overlay, Sound) -->
+        <div class="pointer-events-auto flex items-center gap-2 sm:gap-3">
+            <button id="btnSkeleton" title="Toggle Body Joint Dots" class="toy-btn bg-emerald-400 hover:bg-emerald-300 text-slate-900 font-bold px-3 py-2.5 sm:px-4 sm:py-3 rounded-2xl border-2 border-white flex items-center gap-1.5 text-sm sm:text-base cursor-pointer">
+                <span class="text-xl">🦴</span>
+                <span class="hidden lg:inline">Joints: OFF</span>
+            </button>
+
+            <button id="btnMirror" title="Flip Mirror" class="toy-btn bg-sky-400 hover:bg-sky-300 text-slate-900 font-bold px-3 py-2.5 sm:px-4 sm:py-3 rounded-2xl border-2 border-white flex items-center gap-1.5 text-sm sm:text-base cursor-pointer">
+                <span class="text-xl">🪞</span>
+                <span class="hidden md:inline">Mirror: ON</span>
+            </button>
+
+            <button id="btnPip" title="Show/Hide Tiny Camera Preview" class="toy-btn bg-purple-400 hover:bg-purple-300 text-slate-900 font-bold px-3 py-2.5 sm:px-4 sm:py-3 rounded-2xl border-2 border-white flex items-center gap-1.5 text-sm sm:text-base cursor-pointer">
+                <span class="text-xl">📹</span>
+                <span class="hidden md:inline">Peek Cam</span>
+            </button>
+
+            <button id="btnSound" title="Toggle Sound Effects" class="toy-btn bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold px-3 py-2.5 sm:px-4 sm:py-3 rounded-2xl border-2 border-white flex items-center gap-1.5 text-sm sm:text-base cursor-pointer">
+                <span id="soundIcon" class="text-xl">🔊</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Welcome / Start Camera Overlay Modal -->
+    <div id="startOverlay" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-indigo-950/75 backdrop-blur-sm transition-opacity duration-300">
+        <div class="bg-white rounded-[2.5rem] max-w-lg w-full p-6 sm:p-8 text-center border-8 border-sky-400 shadow-2xl relative overflow-hidden">
+            <!-- Decorative top blobs -->
+            <div class="absolute -top-10 -left-10 w-32 h-32 bg-amber-200 rounded-full opacity-50 pointer-events-none"></div>
+            <div class="absolute -bottom-10 -right-10 w-36 h-36 bg-pink-200 rounded-full opacity-50 pointer-events-none"></div>
+
+            <div class="relative z-10">
+                <div class="text-6xl sm:text-7xl mb-2 animate-float inline-block">❄️🎀👑</div>
+                <h1 class="text-3xl sm:text-4xl font-bold text-indigo-900 tracking-tight mb-2">
+                    Magic Motion Mirror!
+                </h1>
+                <p class="text-slate-600 text-base sm:text-lg font-medium mb-5 leading-snug">
+                    Dance, wave, and jump in front of the camera as <strong>Elsa</strong>, <strong>Mimmi Mouse</strong>, or <strong>Anna</strong> to pop magical stars and snowflakes!
+                </p>
+
+                <!-- Big Kid-Friendly Start Button -->
+                <button id="btnStartCamera" class="toy-btn btn-start-glow w-full bg-green-500 hover:bg-green-400 text-white text-2xl sm:text-3xl font-bold py-4 sm:py-5 px-6 rounded-3xl border-4 border-green-200 flex items-center justify-center gap-3 mb-3 cursor-pointer">
+                    <span>📸</span>
+                    <span>Start Magic Camera!</span>
+                </button>
+
+                <!-- Secondary Demo Mode Button -->
+                <button id="btnStartDemoDirect" class="toy-btn w-full bg-amber-300 hover:bg-amber-200 text-slate-900 text-base sm:text-lg font-bold py-2.5 px-4 rounded-2xl border-2 border-amber-400 flex items-center justify-center gap-2 mb-4 cursor-pointer">
+                    <span>💃</span>
+                    <span>Try Demo Dance Mode (No Camera)</span>
+                </button>
+
+                <!-- Loading Spinner State -->
+                <div id="loadingBox" class="hidden my-4 p-4 bg-sky-50 rounded-2xl border-2 border-sky-200">
+                    <div class="flex items-center justify-center gap-3 text-sky-700 font-bold text-lg">
+                        <svg class="animate-spin h-7 w-7 text-sky-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                        </svg>
+                        <span id="loadingMsg">Waking up the cartoon magic...</span>
+                    </div>
+                </div>
+
+                <!-- Error / Fallback Message Box (Never uses alert()) -->
+                <div id="errorBox" class="hidden my-4 p-4 bg-rose-50 rounded-2xl border-2 border-rose-300 text-rose-800 text-sm font-semibold">
+                    <p id="errorText" class="mb-2">Oops! Couldn't reach the camera.</p>
+                    <button id="btnPlayDemo" class="toy-btn bg-amber-400 text-slate-900 font-bold px-4 py-2 rounded-xl text-sm cursor-pointer">
+                        Play in Dance Demo Mode Instead!
+                    </button>
+                </div>
+
+                <!-- Privacy-First Guarantee Note -->
+                <div class="mt-3 bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-3 flex items-center gap-3 text-left">
+                    <span class="text-2xl shrink-0">🔒</span>
+                    <p class="text-xs sm:text-sm text-emerald-900 font-medium leading-tight">
+                        <strong>100% Kid-Safe & Private:</strong> All body tracking runs right on your device. No video or photos are ever recorded, saved, or sent anywhere!
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Toy Dock: Character & World Switchers -->
+    <footer class="relative z-20 p-3 sm:p-5 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-6 pointer-events-none">
+        
+        <!-- Character Switcher Pill -->
+        <div class="pointer-events-auto bg-white/95 backdrop-blur-md p-2 rounded-3xl border-4 border-pink-400 shadow-2xl flex items-center gap-2">
+            <span class="text-xs font-bold uppercase text-pink-600 px-2 hidden md:inline">Hero:</span>
+            <button data-char="elsa" class="char-btn toy-btn toy-btn-active bg-sky-100 border-2 border-sky-400 px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl flex items-center gap-1.5 font-bold text-slate-800 text-sm sm:text-base cursor-pointer">
+                <span class="text-2xl">❄️</span>
+                <span>Elsa</span>
+            </button>
+            <button data-char="mimmi" class="char-btn toy-btn bg-rose-100 border-2 border-rose-300 px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl flex items-center gap-1.5 font-bold text-slate-800 text-sm sm:text-base cursor-pointer">
+                <span class="text-2xl">🎀</span>
+                <span>Mimmi</span>
+            </button>
+            <button data-char="anna" class="char-btn toy-btn bg-purple-100 border-2 border-purple-300 px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl flex items-center gap-1.5 font-bold text-slate-800 text-sm sm:text-base cursor-pointer">
+                <span class="text-2xl">👑</span>
+                <span>Anna</span>
+            </button>
+        </div>
+
+        <!-- World / Background Switcher Pill -->
+        <div class="pointer-events-auto bg-white/95 backdrop-blur-md p-2 rounded-3xl border-4 border-emerald-400 shadow-2xl flex items-center gap-2">
+            <span class="text-xs font-bold uppercase text-emerald-600 px-2 hidden md:inline">World:</span>
+            <button data-bg="icepalace" class="bg-btn toy-btn toy-btn-active bg-cyan-100 border-2 border-cyan-400 px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl flex items-center gap-1.5 font-bold text-slate-800 text-sm sm:text-base cursor-pointer">
+                <span class="text-2xl">🏰</span>
+                <span>Ice Palace</span>
+            </button>
+            <button data-bg="clubhouse" class="bg-btn toy-btn bg-pink-100 border-2 border-pink-300 px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl flex items-center gap-1.5 font-bold text-slate-800 text-sm sm:text-base cursor-pointer">
+                <span class="text-2xl">🎪</span>
+                <span>Clubhouse</span>
+            </button>
+            <button data-bg="autumn" class="bg-btn toy-btn bg-amber-100 border-2 border-amber-300 px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl flex items-center gap-1.5 font-bold text-slate-800 text-sm sm:text-base cursor-pointer">
+                <span class="text-2xl">🍂</span>
+                <span>Autumn</span>
+            </button>
+        </div>
+
+    </footer>
+
+    <script>
+        // --- 1. PLAYFUL WEB AUDIO SOUND SYNTHESIZER ---
+        class SoundEffects {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContextClass) {
+                        this.ctx = new AudioContextClass();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            playPop(isSpecial = false) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = isSpecial ? 'triangle' : 'sine';
+                const startFreq = isSpecial ? 520 : 340 + Math.random() * 140;
+                const endFreq = isSpecial ? 1040 : 680 + Math.random() * 180;
+
+                osc.frequency.setValueAtTime(startFreq, now);
+                osc.frequency.exponentialRampToValueAtTime(endFreq, now + 0.14);
+
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.17);
+            }
+
+            playBoing() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(220, now);
+                osc.frequency.exponentialRampToValueAtTime(480, now + 0.12);
+                osc.frequency.exponentialRampToValueAtTime(360, now + 0.24);
+
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.26);
+            }
+        }
+        const sfx = new SoundEffects();
+
+        // --- 2. APPLICATION STATE ---
+        const state = {
+            character: 'elsa',       // 'elsa' | 'mimmi' | 'anna'
+            background: 'icepalace', // 'icepalace' | 'clubhouse' | 'autumn'
+            mirror: true,
+            showPip: true,
+            showSkeleton: false,
+            cameraActive: false,
+            detector: null,
+            score: 0,
+            time: 0,
+            blinkTimer: 0,
+            isBlinking: false,
+            excitement: 0,
+            lowerBodyVisible: false,
+            frameTransform: { scale: 1, offsetX: 0, offsetY: 0 },
+            pose: null,
+            targetPose: null,
+            prevShoulders: { x: 0.5, y: 0.42 },
+            torsoVelocity: { vx: 0, vy: 0 },
+            targets: [],
+            particles: [],
+            clouds: [],
+            snowflakes: [],
+            autumnLeaves: [],
+            balloons: []
+        };
+
+        // Normalized default skeleton (0..1 space)
+        function createDefaultPose() {
+            return {
+                nose:          { x: 0.50, y: 0.24 },
+                leftShoulder:  { x: 0.42, y: 0.39 },
+                rightShoulder: { x: 0.58, y: 0.39 },
+                leftElbow:     { x: 0.33, y: 0.50 },
+                rightElbow:    { x: 0.67, y: 0.50 },
+                leftWrist:     { x: 0.28, y: 0.37 },
+                rightWrist:    { x: 0.72, y: 0.37 },
+                leftHip:       { x: 0.45, y: 0.61 },
+                rightHip:      { x: 0.55, y: 0.61 },
+                leftKnee:      { x: 0.43, y: 0.76 },
+                rightKnee:     { x: 0.57, y: 0.76 },
+                leftAnkle:     { x: 0.42, y: 0.91 },
+                rightAnkle:    { x: 0.58, y: 0.91 }
+            };
+        }
+        state.pose = createDefaultPose();
+        state.targetPose = createDefaultPose();
+
+        // Populate ambient background scenery elements
+        function initScenery() {
+            state.clouds = Array.from({ length: 6 }, (_, i) => ({
+                x: (i / 6) * window.innerWidth,
+                y: 55 + (i % 3) * 50,
+                speed: 14 + (i % 3) * 8,
+                scale: 0.75 + (i % 2) * 0.35
+            }));
+
+            state.snowflakes = Array.from({ length: 40 }, () => ({
+                x: Math.random() * window.innerWidth,
+                y: Math.random() * window.innerHeight,
+                r: 2 + Math.random() * 4,
+                speedY: 0.8 + Math.random() * 1.4,
+                drift: Math.random() * Math.PI * 2
+            }));
+
+            state.autumnLeaves = Array.from({ length: 24 }, (_, i) => ({
+                x: Math.random() * window.innerWidth,
+                y: Math.random() * window.innerHeight,
+                speedY: 0.7 + Math.random() * 1.0,
+                sway: Math.random() * Math.PI * 2,
+                color: ['#f97316', '#ef4444', '#eab308', '#d97706'][i % 4],
+                size: 7 + Math.random() * 5
+            }));
+
+            state.balloons = Array.from({ length: 6 }, (_, i) => ({
+                x: (0.12 + i * 0.15) * window.innerWidth,
+                y: window.innerHeight * (0.25 + (i % 3) * 0.18),
+                color: ['#f43f5e', '#facc15', '#38bdf8', '#a855f7', '#4ade80', '#fb923c'][i],
+                phase: i * 1.1,
+                r: 18 + (i % 2) * 5
+            }));
+        }
+        initScenery();
+
+        // --- 3. CANVAS SETUP & RESPONSIVE RESIZING ---
+        const canvas = document.getElementById('stageCanvas');
+        const ctx = canvas.getContext('2d');
+        const video = document.getElementById('webcam');
+
+        function resizeCanvas() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = window.innerWidth * dpr;
+            canvas.height = window.innerHeight * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // --- 4. WEBCAM & MOVENET INITIALIZATION ---
+        const startOverlay = document.getElementById('startOverlay');
+        const btnStartCamera = document.getElementById('btnStartCamera');
+        const btnStartDemoDirect = document.getElementById('btnStartDemoDirect');
+        const loadingBox = document.getElementById('loadingBox');
+        const loadingMsg = document.getElementById('loadingMsg');
+        const errorBox = document.getElementById('errorBox');
+        const errorText = document.getElementById('errorText');
+        const trackingDot = document.getElementById('trackingDot');
+        const trackingText = document.getElementById('trackingText');
+
+        async function startMagicCamera() {
+            sfx.init();
+            sfx.playBoing();
+
+            btnStartCamera.disabled = true;
+            btnStartCamera.classList.add('opacity-60');
+            errorBox.classList.add('hidden');
+            loadingBox.classList.remove('hidden');
+            loadingMsg.textContent = 'Opening magic camera...';
+
+            try {
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    throw new Error('Camera API is not supported in this browser.');
+                }
+
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: 'user',
+                        width: { ideal: 640 },
+                        height: { ideal: 480 }
+                    },
+                    audio: false
+                });
+
+                video.srcObject = stream;
+                await new Promise((resolve) => {
+                    video.onloadedmetadata = () => {
+                        video.play();
+                        resolve();
+                    };
+                });
+
+                loadingMsg.textContent = 'Loading cartoon body tracker...';
+                await tf.ready();
+
+                const model = poseDetection.SupportedModels.MoveNet;
+                state.detector = await poseDetection.createDetector(model, {
+                    modelType: poseDetection.movenet.modelType.SINGLEPOSE_LIGHTNING,
+                    enableSmoothing: true,
+                    minPoseScore: 0.15
+                });
+
+                state.cameraActive = true;
+                trackingDot.classList.remove('bg-amber-400');
+                trackingDot.classList.add('bg-emerald-400');
+                trackingText.textContent = 'Full Body Magic Active!';
+
+                // Hide welcome modal smoothly
+                startOverlay.classList.add('opacity-0', 'pointer-events-none');
+                setTimeout(() => startOverlay.classList.add('hidden'), 300);
+
+                // Spawn initial floating targets
+                for (let i = 0; i < 5; i++) spawnTarget();
+
+                // Begin pose estimation loop
+                detectPoseLoop();
+            } catch (err) {
+                console.error('Camera / MoveNet init error:', err);
+                loadingBox.classList.add('hidden');
+                errorBox.classList.remove('hidden');
+                errorText.textContent = err.message || 'Could not access the camera. Please check browser permissions.';
+                btnStartCamera.disabled = false;
+                btnStartCamera.classList.remove('opacity-60');
+            }
+        }
+
+        async function detectPoseLoop() {
+            if (!state.cameraActive || !state.detector) return;
+
+            try {
+                if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+                    const poses = await state.detector.estimatePoses(video, {
+                        maxPoses: 1,
+                        flipHorizontal: false
+                    });
+
+                    if (poses && poses.length > 0 && poses[0].keypoints) {
+                        const kpMap = {};
+                        poses[0].keypoints.forEach(kp => {
+                            kpMap[kp.name] = kp;
+                        });
+
+                        const vw = video.videoWidth;
+                        const vh = video.videoHeight;
+
+                        // Map MoveNet snake_case keypoint names to our camelCase skeleton keys
+                        const keypointMap = {
+                            nose: 'nose',
+                            leftShoulder: 'left_shoulder',
+                            rightShoulder: 'right_shoulder',
+                            leftElbow: 'left_elbow',
+                            rightElbow: 'right_elbow',
+                            leftWrist: 'left_wrist',
+                            rightWrist: 'right_wrist',
+                            leftHip: 'left_hip',
+                            rightHip: 'right_hip',
+                            leftKnee: 'left_knee',
+                            rightKnee: 'right_knee',
+                            leftAnkle: 'left_ankle',
+                            rightAnkle: 'right_ankle'
+                        };
+
+                        // Lower confidence threshold (0.18) so fast-moving arms, wrists, knees & ankles stay locked
+                        const updateJoint = (name) => {
+                            const kp = kpMap[keypointMap[name]];
+                            if (kp && kp.score > 0.18) {
+                                let nx = kp.x / vw;
+                                const ny = kp.y / vh;
+                                if (state.mirror) nx = 1 - nx;
+                                state.targetPose[name] = { x: nx, y: ny };
+                                return true;
+                            }
+                            return false;
+                        };
+
+                        Object.keys(state.targetPose).forEach(updateJoint);
+
+                        // Check if knees/ankles are visible in camera frame (using snake_case MoveNet names)
+                        const hasKnees = (kpMap.left_knee && kpMap.left_knee.score > 0.22) || (kpMap.right_knee && kpMap.right_knee.score > 0.22);
+                        const hasAnkles = (kpMap.left_ankle && kpMap.left_ankle.score > 0.22) || (kpMap.right_ankle && kpMap.right_ankle.score > 0.22);
+                        state.lowerBodyVisible = Boolean(hasKnees && hasAnkles);
+
+                        // If child stands close to camera (upper body only), synthesize natural proportional legs
+                        // driven by hip/shoulder sway so the whole character dances dynamically!
+                        if (!state.lowerBodyVisible) {
+                            const lSh = state.targetPose.leftShoulder;
+                            const rSh = state.targetPose.rightShoulder;
+                            const shCenterX = (lSh.x + rSh.x) * 0.5;
+                            const shCenterY = (lSh.y + rSh.y) * 0.5;
+                            const shWidth = Math.max(0.12, Math.abs(rSh.x - lSh.x));
+
+                            if (!(kpMap.left_hip && kpMap.left_hip.score > 0.22)) {
+                                state.targetPose.leftHip = { x: shCenterX - shWidth * 0.36, y: shCenterY + shWidth * 1.25 };
+                            }
+                            if (!(kpMap.right_hip && kpMap.right_hip.score > 0.22)) {
+                                state.targetPose.rightHip = { x: shCenterX + shWidth * 0.36, y: shCenterY + shWidth * 1.25 };
+                            }
+
+                            const lHip = state.targetPose.leftHip;
+                            const rHip = state.targetPose.rightHip;
+                            const legLen = shWidth * 1.15;
+                            const stepWave = Math.sin(state.time * 4.5) * shWidth * 0.14;
+                            const kneeBend = Math.abs(Math.cos(state.time * 4.5)) * shWidth * 0.08;
+
+                            state.targetPose.leftKnee = {
+                                x: lHip.x - shWidth * 0.06 + stepWave * 0.5,
+                                y: lHip.y + legLen * 0.52 - kneeBend
+                            };
+                            state.targetPose.rightKnee = {
+                                x: rHip.x + shWidth * 0.06 - stepWave * 0.5,
+                                y: rHip.y + legLen * 0.52 - kneeBend
+                            };
+                            state.targetPose.leftAnkle = {
+                                x: lHip.x - shWidth * 0.1 + stepWave,
+                                y: lHip.y + legLen - kneeBend * 0.6
+                            };
+                            state.targetPose.rightAnkle = {
+                                x: rHip.x + shWidth * 0.1 - stepWave,
+                                y: rHip.y + legLen - kneeBend * 0.6
+                            };
+                        }
+
+                        trackingText.textContent = state.lowerBodyVisible
+                            ? 'Full-Body Tracking Active!'
+                            : 'Upper-Body Auto-Fit Active!';
+                    }
+                }
+            } catch (e) {
+                console.warn('Pose frame skipped:', e);
+            }
+
+            requestAnimationFrame(detectPoseLoop);
+        }
+
+        // Demo Mode fallback if user has no camera or declines permissions
+        function enterDemoMode() {
+            sfx.init();
+            sfx.playBoing();
+            state.cameraActive = false;
+            trackingText.textContent = 'Demo Dance Mode';
+            startOverlay.classList.add('opacity-0', 'pointer-events-none');
+            setTimeout(() => startOverlay.classList.add('hidden'), 300);
+            for (let i = 0; i < 5; i++) spawnTarget();
+        }
+
+        // --- 5. INTERACTIVE FLOATING TARGETS & PARTICLE BURSTS ---
+        function spawnTarget() {
+            const types = ['snowflake', 'heart', 'star'];
+            const type = types[Math.floor(Math.random() * types.length)];
+            const colors = ['#facc15', '#38bdf8', '#f472b6', '#a78bfa', '#34d399'];
+            const side = Math.random() < 0.5 ? 'left' : 'right';
+            const xNorm = side === 'left'
+                ? 0.14 + Math.random() * 0.24
+                : 0.62 + Math.random() * 0.24;
+
+            state.targets.push({
+                x: xNorm * window.innerWidth,
+                y: window.innerHeight + 40,
+                vx: (Math.random() - 0.5) * 35,
+                vy: -(55 + Math.random() * 55),
+                radius: 26 + Math.random() * 10,
+                type: type,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                wobble: Math.random() * Math.PI * 2
+            });
+        }
+
+        function createBurst(x, y, color, count = 18) {
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + Math.random() * 0.3;
+                const speed = 90 + Math.random() * 190;
+                state.particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    size: 5 + Math.random() * 6,
+                    color: i % 2 === 0 ? color : '#ffffff',
+                    life: 1.0
+                });
+            }
+        }
+
+        // --- 6. SMOOTHING & PHYSICS UPDATE ---
+        function updateSimulation(dt) {
+            state.time += dt;
+
+            // Blinking animation every few seconds
+            state.blinkTimer += dt;
+            if (!state.isBlinking && state.blinkTimer > 3.2) {
+                state.isBlinking = true;
+                state.blinkTimer = 0;
+            } else if (state.isBlinking && state.blinkTimer > 0.16) {
+                state.isBlinking = false;
+                state.blinkTimer = 0;
+            }
+
+            // Decay excitement smile
+            state.excitement = Math.max(0, state.excitement - dt * 1.4);
+
+            // If camera is not active yet, animate a joyful full-body dance choreography
+            if (!state.cameraActive) {
+                const t = state.time * 2.8;
+                const jump = Math.abs(Math.sin(t)) * 0.045;
+                const sway = Math.sin(t * 0.5) * 0.065;
+                const armWave = Math.sin(t * 1.4);
+
+                state.targetPose.nose          = { x: 0.50 + sway * 1.15, y: 0.24 - jump };
+                state.targetPose.leftShoulder  = { x: 0.42 + sway,        y: 0.39 - jump };
+                state.targetPose.rightShoulder = { x: 0.58 + sway,        y: 0.39 - jump };
+                state.targetPose.leftElbow     = { x: 0.32 + sway,        y: 0.44 - jump - armWave * 0.05 };
+                state.targetPose.rightElbow    = { x: 0.68 + sway,        y: 0.44 - jump + armWave * 0.05 };
+                state.targetPose.leftWrist     = { x: 0.24 + sway + Math.cos(t * 1.4) * 0.05, y: 0.28 - jump - armWave * 0.11 };
+                state.targetPose.rightWrist    = { x: 0.76 + sway - Math.cos(t * 1.4) * 0.05, y: 0.28 - jump + armWave * 0.11 };
+                state.targetPose.leftHip       = { x: 0.45 + sway * 0.7,  y: 0.61 - jump * 0.7 };
+                state.targetPose.rightHip      = { x: 0.55 + sway * 0.7,  y: 0.61 - jump * 0.7 };
+                state.targetPose.leftKnee      = { x: 0.42 + sway * 0.4 - Math.max(0, armWave) * 0.03, y: 0.76 - Math.max(0, armWave) * 0.05 };
+                state.targetPose.rightKnee     = { x: 0.58 + sway * 0.4 + Math.max(0, -armWave) * 0.03, y: 0.76 - Math.max(0, -armWave) * 0.05 };
+                state.targetPose.leftAnkle     = { x: 0.41 - Math.max(0, armWave) * 0.04, y: 0.91 - Math.max(0, armWave) * 0.06 };
+                state.targetPose.rightAnkle    = { x: 0.59 + Math.max(0, -armWave) * 0.04, y: 0.91 - Math.max(0, -armWave) * 0.06 };
+            }
+
+            // Responsive spring-lerp smoothing
+            const smoothFactor = 0.34;
+            Object.keys(state.pose).forEach(joint => {
+                state.pose[joint].x += (state.targetPose[joint].x - state.pose[joint].x) * smoothFactor;
+                state.pose[joint].y += (state.targetPose[joint].y - state.pose[joint].y) * smoothFactor;
+            });
+
+            // Compute torso velocity for dynamic cape & skirt physics
+            const shMidX = (state.pose.leftShoulder.x + state.pose.rightShoulder.x) * 0.5;
+            const shMidY = (state.pose.leftShoulder.y + state.pose.rightShoulder.y) * 0.5;
+            state.torsoVelocity.vx = (shMidX - state.prevShoulders.x) / Math.max(0.016, dt);
+            state.torsoVelocity.vy = (shMidY - state.prevShoulders.y) / Math.max(0.016, dt);
+            state.prevShoulders = { x: shMidX, y: shMidY };
+
+            // Smart Auto-Framing: keep full character comfortably inside screen
+            const W = window.innerWidth;
+            const H = window.innerHeight;
+            const joints = Object.values(state.pose);
+            let minX = 1, maxX = 0, minY = 1, maxY = 0;
+            joints.forEach(j => {
+                if (j.x < minX) minX = j.x;
+                if (j.x > maxX) maxX = j.x;
+                if (j.y < minY) minY = j.y;
+                if (j.y > maxY) maxY = j.y;
+            });
+
+            const topY = Math.max(-0.25, minY - 0.14);
+            const botY = Math.min(1.35, maxY + 0.07);
+            const bodyHeightNorm = Math.max(0.32, botY - topY);
+            const desiredHeightNorm = 0.74;
+            const targetScale = Math.max(0.62, Math.min(1.35, desiredHeightNorm / bodyHeightNorm));
+
+            const centerNormX = (minX + maxX) * 0.5;
+            const centerNormY = (topY + botY) * 0.5;
+
+            const targetOffsetX = (0.5 - centerNormX) * W * 0.45;
+            const targetOffsetY = (0.52 - centerNormY * targetScale) * H;
+
+            state.frameTransform.scale += (targetScale - state.frameTransform.scale) * 0.15;
+            state.frameTransform.offsetX += (targetOffsetX - state.frameTransform.offsetX) * 0.15;
+            state.frameTransform.offsetY += (targetOffsetY - state.frameTransform.offsetY) * 0.15;
+
+            // Maintain 5 active floating targets
+            if (state.targets.length < 5 && Math.random() < 0.04) {
+                spawnTarget();
+            }
+
+            // Convert pose joint into framed screen coordinates for accurate collision detection
+            const mapPoint = (pt) => ({
+                x: (pt.x - 0.5) * W * state.frameTransform.scale + W * 0.5 + state.frameTransform.offsetX,
+                y: pt.y * H * state.frameTransform.scale + state.frameTransform.offsetY
+            });
+
+            const lWristPt = mapPoint(state.pose.leftWrist);
+            const rWristPt = mapPoint(state.pose.rightWrist);
+            const nosePt   = mapPoint(state.pose.nose);
+            const lAnklePt = mapPoint(state.pose.leftAnkle);
+            const rAnklePt = mapPoint(state.pose.rightAnkle);
+
+            const hotSpots = [
+                { x: lWristPt.x, y: lWristPt.y, r: 48 },
+                { x: rWristPt.x, y: rWristPt.y, r: 48 },
+                { x: nosePt.x,   y: nosePt.y,   r: 58 },
+                { x: lAnklePt.x, y: lAnklePt.y, r: 44 },
+                { x: rAnklePt.x, y: rAnklePt.y, r: 44 }
+            ];
+
+            // Update targets & check pop collisions
+            for (let i = state.targets.length - 1; i >= 0; i--) {
+                const t = state.targets[i];
+                t.wobble += dt * 3;
+                t.x += (t.vx + Math.sin(t.wobble) * 28) * dt;
+                t.y += t.vy * dt;
+
+                if (t.y < -60) {
+                    state.targets.splice(i, 1);
+                    continue;
+                }
+
+                let popped = false;
+                for (const spot of hotSpots) {
+                    const dist = Math.hypot(t.x - spot.x, t.y - spot.y);
+                    if (dist < t.radius + spot.r) {
+                        popped = true;
+                        break;
+                    }
+                }
+
+                if (popped) {
+                    const pts = t.type === 'star' ? 5 : 1;
+                    state.score += pts;
+                    document.getElementById('scoreDisplay').textContent = state.score;
+                    state.excitement = 1.0;
+                    sfx.playPop(t.type === 'star');
+                    createBurst(t.x, t.y, t.color, t.type === 'star' ? 24 : 15);
+                    state.targets.splice(i, 1);
+                }
+            }
+
+            // Update particle bursts
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const p = state.particles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.vy += 260 * dt;
+                p.life -= dt * 1.9;
+                if (p.life <= 0) state.particles.splice(i, 1);
+            }
+        }
+
+        // --- 7. RENDERING BACKGROUNDS ---
+        function drawBackground(W, H) {
+            if (state.background === 'icepalace') {
+                // Frozen Ice Palace Sky & Northern Lights
+                const sky = ctx.createLinearGradient(0, 0, 0, H);
+                sky.addColorStop(0, '#0f172a');
+                sky.addColorStop(0.5, '#0369a1');
+                sky.addColorStop(1, '#bae6fd');
+                ctx.fillStyle = sky;
+                ctx.fillRect(0, 0, W, H);
+
+                // Shimmering Aurora Ribbon
+                ctx.save();
+                ctx.globalAlpha = 0.28;
+                const aurora = ctx.createLinearGradient(0, H * 0.1, W, H * 0.35);
+                aurora.addColorStop(0, '#34d399');
+                aurora.addColorStop(0.5, '#38bdf8');
+                aurora.addColorStop(1, '#c084fc');
+                ctx.fillStyle = aurora;
+                ctx.beginPath();
+                ctx.moveTo(0, H * 0.25);
+                ctx.bezierCurveTo(W * 0.3, H * 0.1 + Math.sin(state.time) * 25, W * 0.7, H * 0.35, W, H * 0.18);
+                ctx.lineTo(W, H * 0.32);
+                ctx.bezierCurveTo(W * 0.7, H * 0.45, W * 0.3, H * 0.22, 0, H * 0.36);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+
+                // Ice Palace Spires Silhouette
+                ctx.fillStyle = 'rgba(224, 242, 254, 0.35)';
+                const cx = W * 0.5;
+                [
+                    { dx: -160, w: 36, h: 170 },
+                    { dx: -95,  w: 44, h: 230 },
+                    { dx: 0,    w: 64, h: 290 },
+                    { dx: 95,   w: 44, h: 230 },
+                    { dx: 160,  w: 36, h: 170 }
+                ].forEach(sp => {
+                    const baseY = H * 0.85;
+                    ctx.beginPath();
+                    ctx.moveTo(cx + sp.dx - sp.w * 0.5, baseY);
+                    ctx.lineTo(cx + sp.dx, baseY - sp.h);
+                    ctx.lineTo(cx + sp.dx + sp.w * 0.5, baseY);
+                    ctx.closePath();
+                    ctx.fill();
+                });
+
+                // Snowy Hills
+                ctx.fillStyle = '#e0f2fe';
+                ctx.beginPath();
+                ctx.moveTo(0, H);
+                ctx.lineTo(0, H * 0.82);
+                ctx.quadraticCurveTo(W * 0.5, H * 0.75, W, H * 0.84);
+                ctx.lineTo(W, H);
+                ctx.fill();
+
+                // Gentle Falling Snowflakes
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+                state.snowflakes.forEach(s => {
+                    s.y += s.speedY;
+                    s.x += Math.sin(state.time * 1.5 + s.drift) * 0.6;
+                    if (s.y > H) {
+                        s.y = -10;
+                        s.x = Math.random() * W;
+                    }
+                    ctx.beginPath();
+                    ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+            } else if (state.background === 'clubhouse') {
+                // Cheerful Pastel Rainbow Sky
+                const sky = ctx.createLinearGradient(0, 0, 0, H);
+                sky.addColorStop(0, '#38bdf8');
+                sky.addColorStop(0.65, '#bae6fd');
+                sky.addColorStop(1, '#fef08a');
+                ctx.fillStyle = sky;
+                ctx.fillRect(0, 0, W, H);
+
+                // Big Pastel Rainbow Arc
+                const rColors = ['#f43f5e', '#fb923c', '#facc15', '#4ade80', '#38bdf8', '#a855f7'];
+                rColors.forEach((col, idx) => {
+                    ctx.strokeStyle = col;
+                    ctx.globalAlpha = 0.35;
+                    ctx.lineWidth = 18;
+                    ctx.beginPath();
+                    ctx.arc(W * 0.5, H * 0.86, Math.min(W, H) * (0.58 - idx * 0.03), Math.PI, 0);
+                    ctx.stroke();
+                });
+                ctx.globalAlpha = 1;
+
+                // Fluffy Cartoon Clouds
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+                state.clouds.forEach(c => {
+                    c.x += c.speed * 0.016;
+                    if (c.x > W + 120) c.x = -120;
+                    ctx.beginPath();
+                    ctx.arc(c.x, c.y, 28 * c.scale, 0, Math.PI * 2);
+                    ctx.arc(c.x + 24 * c.scale, c.y - 8 * c.scale, 34 * c.scale, 0, Math.PI * 2);
+                    ctx.arc(c.x + 52 * c.scale, c.y, 26 * c.scale, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                // Bright Clubhouse Meadow Hills
+                ctx.fillStyle = '#4ade80';
+                ctx.beginPath();
+                ctx.moveTo(0, H);
+                ctx.lineTo(0, H * 0.79);
+                ctx.quadraticCurveTo(W * 0.3, H * 0.70, W * 0.65, H * 0.81);
+                ctx.quadraticCurveTo(W * 0.85, H * 0.86, W, H * 0.76);
+                ctx.lineTo(W, H);
+                ctx.fill();
+
+                ctx.fillStyle = '#22c55e';
+                ctx.beginPath();
+                ctx.moveTo(0, H);
+                ctx.lineTo(0, H * 0.86);
+                ctx.quadraticCurveTo(W * 0.5, H * 0.77, W, H * 0.88);
+                ctx.lineTo(W, H);
+                ctx.fill();
+
+                // Cheerful Floating Clubhouse Balloons
+                state.balloons.forEach(b => {
+                    const bx = b.x + Math.sin(state.time * 1.3 + b.phase) * 14;
+                    const by = b.y + Math.cos(state.time * 1.7 + b.phase) * 12;
+                    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(bx, by + b.r);
+                    ctx.quadraticCurveTo(bx + 6, by + b.r + 22, bx - 2, by + b.r + 42);
+                    ctx.stroke();
+
+                    ctx.fillStyle = b.color;
+                    ctx.beginPath();
+                    ctx.ellipse(bx, by, b.r * 0.85, b.r, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+                    ctx.beginPath();
+                    ctx.ellipse(bx - b.r * 0.28, by - b.r * 0.32, b.r * 0.22, b.r * 0.36, -0.4, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+            } else if (state.background === 'autumn') {
+                // Enchanted Golden Autumn Forest (Anna's World)
+                const sky = ctx.createLinearGradient(0, 0, 0, H);
+                sky.addColorStop(0, '#7c2d12');
+                sky.addColorStop(0.5, '#ea580c');
+                sky.addColorStop(1, '#fde68a');
+                ctx.fillStyle = sky;
+                ctx.fillRect(0, 0, W, H);
+
+                // Warm Autumn Hills
+                ctx.fillStyle = '#d97706';
+                ctx.beginPath();
+                ctx.moveTo(0, H);
+                ctx.lineTo(0, H * 0.8);
+                ctx.quadraticCurveTo(W * 0.45, H * 0.72, W, H * 0.82);
+                ctx.lineTo(W, H);
+                ctx.fill();
+
+                ctx.fillStyle = '#92400e';
+                ctx.beginPath();
+                ctx.moveTo(0, H);
+                ctx.lineTo(0, H * 0.87);
+                ctx.quadraticCurveTo(W * 0.55, H * 0.80, W, H * 0.89);
+                ctx.lineTo(W, H);
+                ctx.fill();
+
+                // Swirling Autumn Leaves
+                state.autumnLeaves.forEach(leaf => {
+                    leaf.y += leaf.speedY;
+                    leaf.x += Math.sin(state.time * 2 + leaf.sway) * 1.4;
+                    if (leaf.y > H + 15) {
+                        leaf.y = -15;
+                        leaf.x = Math.random() * W;
+                    }
+                    ctx.save();
+                    ctx.translate(leaf.x, leaf.y);
+                    ctx.rotate(Math.sin(state.time * 2 + leaf.sway));
+                    ctx.fillStyle = leaf.color;
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, leaf.size, leaf.size * 0.55, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                });
+            }
+        }
+
+        // --- 8. MOVIE-INSPIRED CARTOON CHARACTER RENDERER (ELSA, MIMMI MOUSE & ANNA) ---
+        function drawCartoonCharacter(W, H) {
+            const p = state.pose;
+            const ft = state.frameTransform;
+            const toScreen = (pt) => ({
+                x: (pt.x - 0.5) * W * ft.scale + W * 0.5 + ft.offsetX,
+                y: pt.y * H * ft.scale + ft.offsetY
+            });
+
+            const nose      = toScreen(p.nose);
+            const lShoulder = toScreen(p.leftShoulder);
+            const rShoulder = toScreen(p.rightShoulder);
+            const lElbow    = toScreen(p.leftElbow);
+            const rElbow    = toScreen(p.rightElbow);
+            const lWrist    = toScreen(p.leftWrist);
+            const rWrist    = toScreen(p.rightWrist);
+            const lHip      = toScreen(p.leftHip);
+            const rHip      = toScreen(p.rightHip);
+            const lKnee     = toScreen(p.leftKnee);
+            const rKnee     = toScreen(p.rightKnee);
+            const lAnkle    = toScreen(p.leftAnkle);
+            const rAnkle    = toScreen(p.rightAnkle);
+
+            const shoulderDist = Math.hypot(rShoulder.x - lShoulder.x, rShoulder.y - lShoulder.y);
+            const torsoHeight = Math.hypot(
+                (lHip.x + rHip.x) * 0.5 - (lShoulder.x + rShoulder.x) * 0.5,
+                (lHip.y + rHip.y) * 0.5 - (lShoulder.y + rShoulder.y) * 0.5
+            );
+            const scale = Math.max(0.68, Math.min(1.65, Math.max(shoulderDist / 132, torsoHeight / 175)));
+
+            const hipMidX = (lHip.x + rHip.x) * 0.5;
+            const hipMidY = (lHip.y + rHip.y) * 0.5;
+            const shoulderMidX = (lShoulder.x + rShoulder.x) * 0.5;
+            const shoulderMidY = (lShoulder.y + rShoulder.y) * 0.5;
+            const torsoAngle = Math.atan2(hipMidY - shoulderMidY, hipMidX - shoulderMidX) - Math.PI / 2;
+            const capeSway = Math.sin(state.time * 3.4) * 16 * scale - state.torsoVelocity.vx * 38 * scale;
+
+            // Always order screen-left and screen-right shoulders/hips so skirts and capes never twist when Mirror is OFF
+            const screenLeftShoulder  = lShoulder.x <= rShoulder.x ? lShoulder : rShoulder;
+            const screenRightShoulder = lShoulder.x <= rShoulder.x ? rShoulder : lShoulder;
+            const screenLeftHip       = lHip.x <= rHip.x ? lHip : rHip;
+            const screenRightHip      = lHip.x <= rHip.x ? rHip : lHip;
+
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            // Ground Contact Shadow under character's feet
+            const footCenterX = (lAnkle.x + rAnkle.x) * 0.5;
+            const footGroundY = Math.max(lAnkle.y, rAnkle.y) + 16 * scale;
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+            ctx.beginPath();
+            ctx.ellipse(footCenterX, footGroundY, Math.max(55 * scale, Math.abs(rAnkle.x - lAnkle.x) * 0.75), 13 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Helper: Draw articulated cartoon limb with soft shading & crisp outline
+            const drawLimb = (a, b, rStart, rEnd, fill, outline) => {
+                const ang = Math.atan2(b.y - a.y, b.x - a.x);
+                const perp = ang + Math.PI / 2;
+
+                ctx.fillStyle = fill;
+                ctx.strokeStyle = outline;
+                ctx.lineWidth = 4.2 * scale;
+                ctx.beginPath();
+                ctx.arc(a.x, a.y, rStart, perp, perp + Math.PI);
+                ctx.arc(b.x, b.y, rEnd, perp + Math.PI, perp);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            };
+
+            if (state.character === 'elsa') {
+                // === ELSA (FROZEN-INSPIRED ICE QUEEN) ===
+                const capeBottomY = Math.max(lAnkle.y, rAnkle.y) + 12 * scale;
+                const capeSpread = Math.max(shoulderDist * 1.35, 115 * scale);
+                const capeGrad = ctx.createLinearGradient(shoulderMidX, shoulderMidY, shoulderMidX, capeBottomY);
+                capeGrad.addColorStop(0, 'rgba(186, 230, 253, 0.78)');
+                capeGrad.addColorStop(0.5, 'rgba(125, 211, 252, 0.58)');
+                capeGrad.addColorStop(1, 'rgba(224, 242, 254, 0.35)');
+
+                ctx.fillStyle = capeGrad;
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+                ctx.lineWidth = 3.5 * scale;
+                ctx.beginPath();
+                ctx.moveTo(screenLeftShoulder.x - 10 * scale, screenLeftShoulder.y);
+                ctx.lineTo(screenRightShoulder.x + 10 * scale, screenRightShoulder.y);
+                ctx.bezierCurveTo(
+                    hipMidX + capeSpread * 0.95, hipMidY + 40 * scale,
+                    hipMidX + capeSpread * 1.2 + capeSway, capeBottomY - 30 * scale,
+                    hipMidX + capeSpread * 1.15 + capeSway, capeBottomY
+                );
+                ctx.quadraticCurveTo(hipMidX + capeSway * 0.5, capeBottomY + 18 * scale, hipMidX - capeSpread * 1.15 + capeSway, capeBottomY);
+                ctx.bezierCurveTo(
+                    hipMidX - capeSpread * 1.2 + capeSway, capeBottomY - 30 * scale,
+                    hipMidX - capeSpread * 0.95, hipMidY + 40 * scale,
+                    screenLeftShoulder.x - 10 * scale, screenLeftShoulder.y
+                );
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // Sparkling Snowflakes on Cape
+                for (let i = 0; i < 6; i++) {
+                    const sx = hipMidX + ((i % 3) - 1) * capeSpread * 0.55 + capeSway * (0.4 + i * 0.08);
+                    const sy = hipMidY + (45 + i * 34) * scale;
+                    if (sy < capeBottomY - 12 * scale) {
+                        drawSnowflakeShape(sx, sy, 8 * scale);
+                    }
+                }
+
+                // Legs & Translucent Ice Heels
+                drawLimb(lHip, lKnee, 12 * scale, 9.5 * scale, '#ffe8dc', '#0369a1');
+                drawLimb(lKnee, lAnkle, 9.5 * scale, 7.5 * scale, '#ffe8dc', '#0369a1');
+                drawLimb(rHip, rKnee, 12 * scale, 9.5 * scale, '#ffe8dc', '#0369a1');
+                drawLimb(rKnee, rAnkle, 9.5 * scale, 7.5 * scale, '#ffe8dc', '#0369a1');
+
+                drawIceSlipper(lAnkle.x, lAnkle.y, scale, -1);
+                drawIceSlipper(rAnkle.x, rAnkle.y, scale, 1);
+
+                // Sculpted Crystalline Bodice & Flowing Gown
+                const hipSpan = screenRightHip.x - screenLeftHip.x;
+                const waistL = { x: screenLeftHip.x + hipSpan * 0.14, y: screenLeftHip.y - 6 * scale };
+                const waistR = { x: screenRightHip.x - hipSpan * 0.14, y: screenRightHip.y - 6 * scale };
+                const skirtBotY = Math.max(lAnkle.y, rAnkle.y) - 6 * scale;
+                const skirtHalfW = Math.max(shoulderDist * 0.85, Math.abs(rAnkle.x - lAnkle.x) * 0.65 + 42 * scale);
+
+                const gownGrad = ctx.createLinearGradient(hipMidX, hipMidY, hipMidX, skirtBotY);
+                gownGrad.addColorStop(0, '#38bdf8');
+                gownGrad.addColorStop(0.55, '#7dd3fc');
+                gownGrad.addColorStop(1, '#e0f2fe');
+
+                ctx.fillStyle = gownGrad;
+                ctx.strokeStyle = '#0284c7';
+                ctx.lineWidth = 4.2 * scale;
+                ctx.beginPath();
+                ctx.moveTo(waistL.x, waistL.y);
+                ctx.lineTo(waistR.x, waistR.y);
+                ctx.quadraticCurveTo(hipMidX + skirtHalfW * 0.7, (hipMidY + skirtBotY) * 0.5, hipMidX + skirtHalfW + capeSway * 0.35, skirtBotY);
+                ctx.quadraticCurveTo(hipMidX, skirtBotY + 14 * scale, hipMidX - skirtHalfW + capeSway * 0.35, skirtBotY);
+                ctx.quadraticCurveTo(hipMidX - skirtHalfW * 0.7, (hipMidY + skirtBotY) * 0.5, waistL.x, waistL.y);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // Crystalline Corset Bodice
+                const bodiceGrad = ctx.createLinearGradient(shoulderMidX, shoulderMidY, hipMidX, hipMidY);
+                bodiceGrad.addColorStop(0, '#bae6fd');
+                bodiceGrad.addColorStop(0.4, '#0ea5e9');
+                bodiceGrad.addColorStop(1, '#0284c7');
+
+                ctx.fillStyle = bodiceGrad;
+                ctx.strokeStyle = '#0369a1';
+                ctx.lineWidth = 4 * scale;
+                ctx.beginPath();
+                ctx.moveTo(screenLeftShoulder.x + 6 * scale, screenLeftShoulder.y + 4 * scale);
+                ctx.quadraticCurveTo(shoulderMidX, shoulderMidY + 18 * scale, screenRightShoulder.x - 6 * scale, screenRightShoulder.y + 4 * scale);
+                ctx.lineTo(waistR.x, waistR.y);
+                ctx.lineTo(waistL.x, waistL.y);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // Faceted Ice-Gem Shimmer on Bodice
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+                ctx.beginPath();
+                ctx.moveTo(shoulderMidX, shoulderMidY + 18 * scale);
+                ctx.lineTo(shoulderMidX + 14 * scale, (shoulderMidY + hipMidY) * 0.5);
+                ctx.lineTo(shoulderMidX, hipMidY - 12 * scale);
+                ctx.lineTo(shoulderMidX - 14 * scale, (shoulderMidY + hipMidY) * 0.5);
+                ctx.closePath();
+                ctx.fill();
+
+                // Sheer Ice-Blue Sleeves & Magic Frost Hands
+                drawLimb(lShoulder, lElbow, 10 * scale, 8.5 * scale, '#bae6fd', '#0284c7');
+                drawLimb(lElbow, lWrist, 8.5 * scale, 7 * scale, '#e0f2fe', '#0284c7');
+                drawLimb(rShoulder, rElbow, 10 * scale, 8.5 * scale, '#bae6fd', '#0284c7');
+                drawLimb(rElbow, rWrist, 8.5 * scale, 7 * scale, '#e0f2fe', '#0284c7');
+
+                drawMagicHand(lWrist.x, lWrist.y, scale, '#ffe8dc', '#0284c7', '#7dd3fc');
+                drawMagicHand(rWrist.x, rWrist.y, scale, '#ffe8dc', '#0284c7', '#7dd3fc');
+
+                // Detailed Movie-Inspired Elsa Head & Platinum Braid
+                drawElsaHead(nose, shoulderMidX, shoulderMidY, scale, torsoAngle);
+
+            } else if (state.character === 'mimmi') {
+                // === MIMMI MOUSE (CLASSIC DISNEY CARTOON ILLUSTRATION) ===
+                drawLimb(lHip, lKnee, 10 * scale, 9 * scale, '#1e293b', '#0f172a');
+                drawLimb(lKnee, lAnkle, 9 * scale, 8 * scale, '#1e293b', '#0f172a');
+                drawLimb(rHip, rKnee, 10 * scale, 9 * scale, '#1e293b', '#0f172a');
+                drawLimb(rKnee, rAnkle, 9 * scale, 8 * scale, '#1e293b', '#0f172a');
+
+                const skirtBotY = (lKnee.y + rKnee.y) * 0.5 - 4 * scale;
+                const skirtHalfW = Math.max(shoulderDist * 0.82, 68 * scale);
+
+                // White Ruffled Petticoat
+                ctx.fillStyle = '#ffffff';
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 3 * scale;
+                for (let r = -3; r <= 3; r++) {
+                    ctx.beginPath();
+                    ctx.arc(hipMidX + r * (skirtHalfW * 0.26), skirtBotY + 4 * scale, 13 * scale, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                }
+
+                drawMimmiShoe(lAnkle.x, lAnkle.y, scale, -1);
+                drawMimmiShoe(rAnkle.x, rAnkle.y, scale, 1);
+
+                // Red & White Polka-Dot Dress
+                const waistL = { x: screenLeftHip.x + 6 * scale, y: screenLeftHip.y - 4 * scale };
+                const waistR = { x: screenRightHip.x - 6 * scale, y: screenRightHip.y - 4 * scale };
+
+                ctx.fillStyle = '#f43f5e';
+                ctx.strokeStyle = '#881337';
+                ctx.lineWidth = 4.2 * scale;
+                ctx.beginPath();
+                ctx.moveTo(screenLeftShoulder.x, screenLeftShoulder.y);
+                ctx.lineTo(screenRightShoulder.x, screenRightShoulder.y);
+                ctx.lineTo(waistR.x, waistR.y);
+                ctx.lineTo(waistL.x, waistL.y);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // White Peter Pan Collar
+                ctx.fillStyle = '#ffffff';
+                ctx.strokeStyle = '#1e293b';
+                ctx.lineWidth = 3 * scale;
+                ctx.beginPath();
+                ctx.ellipse(shoulderMidX - 14 * scale, shoulderMidY + 8 * scale, 14 * scale, 8 * scale, 0.3, 0, Math.PI * 2);
+                ctx.ellipse(shoulderMidX + 14 * scale, shoulderMidY + 8 * scale, 14 * scale, 8 * scale, -0.3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                // Flared Polka-Dot Skirt
+                ctx.fillStyle = '#f43f5e';
+                ctx.strokeStyle = '#881337';
+                ctx.lineWidth = 4.2 * scale;
+                ctx.beginPath();
+                ctx.moveTo(waistL.x, waistL.y);
+                ctx.lineTo(waistR.x, waistR.y);
+                ctx.quadraticCurveTo(hipMidX + skirtHalfW * 0.85, (hipMidY + skirtBotY) * 0.5, hipMidX + skirtHalfW + capeSway * 0.25, skirtBotY);
+                ctx.quadraticCurveTo(hipMidX, skirtBotY + 12 * scale, hipMidX - skirtHalfW + capeSway * 0.25, skirtBotY);
+                ctx.quadraticCurveTo(hipMidX - skirtHalfW * 0.85, (hipMidY + skirtBotY) * 0.5, waistL.x, waistL.y);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // Crisp White Polka Dots
+                ctx.fillStyle = '#ffffff';
+                const skirtH = skirtBotY - hipMidY;
+                [
+                    { dx: 0, dy: -0.35, r: 6 },
+                    { dx: -0.45, dy: 0.32, r: 8.5 }, { dx: 0, dy: 0.28, r: 8.5 }, { dx: 0.45, dy: 0.32, r: 8.5 },
+                    { dx: -0.72, dy: 0.72, r: 9.5 }, { dx: -0.25, dy: 0.72, r: 9.5 }, { dx: 0.25, dy: 0.72, r: 9.5 }, { dx: 0.72, dy: 0.72, r: 9.5 }
+                ].forEach(d => {
+                    ctx.beginPath();
+                    ctx.arc(hipMidX + d.dx * skirtHalfW, hipMidY + d.dy * skirtH, d.r * scale, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                // Classic Cartoon Arms, Puff Sleeves & Articulated White Gloves
+                drawLimb(lShoulder, lElbow, 9 * scale, 8 * scale, '#1e293b', '#0f172a');
+                drawLimb(lElbow, lWrist, 8 * scale, 7.5 * scale, '#1e293b', '#0f172a');
+                drawLimb(rShoulder, rElbow, 9 * scale, 8 * scale, '#1e293b', '#0f172a');
+                drawLimb(rElbow, rWrist, 8 * scale, 7.5 * scale, '#1e293b', '#0f172a');
+
+                [lShoulder, rShoulder].forEach(pt => {
+                    ctx.fillStyle = '#f43f5e';
+                    ctx.strokeStyle = '#881337';
+                    ctx.lineWidth = 3.8 * scale;
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, 17 * scale, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(pt.x - 5 * scale, pt.y - 4 * scale, 3.5 * scale, 0, Math.PI * 2);
+                    ctx.arc(pt.x + 6 * scale, pt.y + 4 * scale, 3.5 * scale, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                drawMimmiGlove(lWrist.x, lWrist.y, lElbow.x, lElbow.y, scale);
+                drawMimmiGlove(rWrist.x, rWrist.y, rElbow.x, rElbow.y, scale);
+
+                drawMimmiHead(nose, shoulderMidX, shoulderMidY, scale, torsoAngle);
+
+            } else if (state.character === 'anna') {
+                // === ANNA (ARENDELLE PRINCESS ILLUSTRATION) ===
+                const capeBottomY = Math.max(lKnee.y, rKnee.y) + 26 * scale;
+                const capeSpread = Math.max(shoulderDist * 1.25, 105 * scale);
+                const capeGrad = ctx.createLinearGradient(shoulderMidX, shoulderMidY, hipMidX, capeBottomY);
+                capeGrad.addColorStop(0, '#db2777');
+                capeGrad.addColorStop(1, '#9d174d');
+
+                ctx.fillStyle = capeGrad;
+                ctx.strokeStyle = '#500724';
+                ctx.lineWidth = 4 * scale;
+                ctx.beginPath();
+                ctx.moveTo(screenLeftShoulder.x - 10 * scale, screenLeftShoulder.y);
+                ctx.lineTo(screenRightShoulder.x + 10 * scale, screenRightShoulder.y);
+                ctx.quadraticCurveTo(hipMidX + capeSpread, hipMidY + 35 * scale, hipMidX + capeSpread * 1.1 + capeSway, capeBottomY);
+                ctx.quadraticCurveTo(hipMidX + capeSway * 0.4, capeBottomY + 14 * scale, hipMidX - capeSpread * 1.1 + capeSway, capeBottomY);
+                ctx.quadraticCurveTo(hipMidX - capeSpread, hipMidY + 35 * scale, screenLeftShoulder.x - 10 * scale, screenLeftShoulder.y);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // Magenta Pom-Poms along Bottom Cape Edge
+                ctx.fillStyle = '#f472b6';
+                for (let pIdx = -4; pIdx <= 4; pIdx++) {
+                    const px = hipMidX + (pIdx / 4) * capeSpread * 1.02 + capeSway * 0.85;
+                    const py = capeBottomY + (1 - Math.abs(pIdx / 4)) * 7 * scale;
+                    ctx.beginPath();
+                    ctx.arc(px, py, 5.5 * scale, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Legs & Arendelle Gold-Trimmed Boots
+                drawLimb(lHip, lKnee, 11.5 * scale, 9.5 * scale, '#1e293b', '#0f172a');
+                drawLimb(lKnee, lAnkle, 9.5 * scale, 8 * scale, '#1e293b', '#0f172a');
+                drawLimb(rHip, rKnee, 11.5 * scale, 9.5 * scale, '#1e293b', '#0f172a');
+                drawLimb(rKnee, rAnkle, 9.5 * scale, 8 * scale, '#1e293b', '#0f172a');
+
+                drawAnnaBoot(lAnkle.x, lAnkle.y, scale, -1);
+                drawAnnaBoot(rAnkle.x, rAnkle.y, scale, 1);
+
+                // Deep Blue Pleated Skirt with Folk Floral Border
+                const waistL = { x: screenLeftHip.x + 4 * scale, y: screenLeftHip.y - 4 * scale };
+                const waistR = { x: screenRightHip.x - 4 * scale, y: screenRightHip.y - 4 * scale };
+                const skirtBotY = Math.max(lKnee.y, rKnee.y) + 18 * scale;
+                const skirtHalfW = Math.max(shoulderDist * 0.82, 66 * scale);
+
+                const skirtGrad = ctx.createLinearGradient(hipMidX, hipMidY, hipMidX, skirtBotY);
+                skirtGrad.addColorStop(0, '#1e3a8a');
+                skirtGrad.addColorStop(1, '#1d4ed8');
+
+                ctx.fillStyle = skirtGrad;
+                ctx.strokeStyle = '#172554';
+                ctx.lineWidth = 4.2 * scale;
+                ctx.beginPath();
+                ctx.moveTo(waistL.x, waistL.y);
+                ctx.lineTo(waistR.x, waistR.y);
+                ctx.lineTo(hipMidX + skirtHalfW + capeSway * 0.25, skirtBotY);
+                ctx.quadraticCurveTo(hipMidX, skirtBotY + 12 * scale, hipMidX - skirtHalfW + capeSway * 0.25, skirtBotY);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // Rosemaling Folk Flowers along Skirt Hem
+                [-0.62, -0.31, 0, 0.31, 0.62].forEach((dx, idx) => {
+                    const fx = hipMidX + dx * skirtHalfW + capeSway * 0.2;
+                    const fy = skirtBotY - 14 * scale;
+                    ctx.fillStyle = idx % 2 === 0 ? '#f43f5e' : '#facc15';
+                    ctx.beginPath();
+                    ctx.arc(fx, fy, 7.5 * scale, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#4ade80';
+                    ctx.beginPath();
+                    ctx.arc(fx, fy, 3 * scale, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                // Velvet Corset Bodice with Gold Trim & Clasp
+                ctx.fillStyle = '#0f172a';
+                ctx.strokeStyle = '#facc15';
+                ctx.lineWidth = 3.8 * scale;
+                ctx.beginPath();
+                ctx.moveTo(screenLeftShoulder.x + 4 * scale, screenLeftShoulder.y + 4 * scale);
+                ctx.lineTo(screenRightShoulder.x - 4 * scale, screenRightShoulder.y + 4 * scale);
+                ctx.lineTo(waistR.x, waistR.y);
+                ctx.lineTo(waistL.x, waistL.y);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // Gold Cape Clasp at Collar
+                ctx.fillStyle = '#facc15';
+                ctx.beginPath();
+                ctx.arc(shoulderMidX - 12 * scale, shoulderMidY + 6 * scale, 5.5 * scale, 0, Math.PI * 2);
+                ctx.arc(shoulderMidX + 12 * scale, shoulderMidY + 6 * scale, 5.5 * scale, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Folk Heart Motif on Corset
+                drawHeartShape(
+                    (shoulderMidX + hipMidX) * 0.5,
+                    (shoulderMidY + hipMidY) * 0.5 + 2 * scale,
+                    11 * scale, '#f43f5e', '#facc15'
+                );
+
+                // Light-Teal Long Sleeves & Warm Hands
+                drawLimb(lShoulder, lElbow, 10 * scale, 8.5 * scale, '#7dd3fc', '#0369a1');
+                drawLimb(lElbow, lWrist, 8.5 * scale, 7.5 * scale, '#bae6fd', '#0369a1');
+                drawLimb(rShoulder, rElbow, 10 * scale, 8.5 * scale, '#7dd3fc', '#0369a1');
+                drawLimb(rElbow, rWrist, 8.5 * scale, 7.5 * scale, '#bae6fd', '#0369a1');
+
+                drawMagicHand(lWrist.x, lWrist.y, scale, '#ffe4d6', '#78350f', '#f472b6');
+                drawMagicHand(rWrist.x, rWrist.y, scale, '#ffe4d6', '#78350f', '#f472b6');
+
+                // Movie-Inspired Anna Head with Auburn Braids & White Streak
+                drawAnnaHead(nose, shoulderMidX, shoulderMidY, scale, torsoAngle);
+            }
+
+            // Optional Subtle Body Skeleton Overlay
+            if (state.showSkeleton) {
+                const pts = [nose, lShoulder, rShoulder, lElbow, rElbow, lWrist, rWrist, lHip, rHip, lKnee, rKnee, lAnkle, rAnkle];
+                ctx.fillStyle = '#4ade80';
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 2.5;
+                pts.forEach(pt => {
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, 6, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                });
+            }
+
+            ctx.restore();
+        }
+
+        // --- 9. DETAILED HEAD, GLOVE, SHOE & ACCESSORY HELPERS ---
+        function drawElsaHead(nose, shoulderMidX, shoulderMidY, scale, torsoAngle) {
+            const headAngle = Math.atan2(nose.y - shoulderMidY, nose.x - shoulderMidX) + Math.PI / 2;
+            const headR = 48 * scale;
+
+            ctx.save();
+            ctx.translate(nose.x, nose.y - 6 * scale);
+            ctx.rotate(Math.max(-0.5, Math.min(0.5, headAngle * 0.7 + torsoAngle * 0.2)));
+
+            // Volumetric Platinum-Blonde Side Braid draping over shoulder
+            const braidSway = Math.sin(state.time * 3) * 4 * scale;
+            for (let b = 0; b < 6; b++) {
+                const bx = (30 + b * 4.5) * scale + braidSway * (b * 0.25);
+                const by = (20 + b * 15) * scale;
+                const segR = (13 - b * 0.9) * scale;
+
+                ctx.fillStyle = b % 2 === 0 ? '#fef08a' : '#fde047';
+                ctx.strokeStyle = '#ca8a04';
+                ctx.lineWidth = 3.2 * scale;
+                ctx.beginPath();
+                ctx.ellipse(bx, by, segR, segR * 0.82, 0.35, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+            }
+
+            // Face Contour
+            const faceGrad = ctx.createRadialGradient(-10 * scale, -10 * scale, 8 * scale, 0, 0, headR);
+            faceGrad.addColorStop(0, '#fff1eb');
+            faceGrad.addColorStop(1, '#ffd8c4');
+
+            ctx.fillStyle = faceGrad;
+            ctx.strokeStyle = '#0284c7';
+            ctx.lineWidth = 4.2 * scale;
+            ctx.beginPath();
+            ctx.arc(0, -2 * scale, headR, Math.PI, Math.PI * 2);
+            ctx.quadraticCurveTo(headR, headR * 0.72, 0, headR * 0.98);
+            ctx.quadraticCurveTo(-headR, headR * 0.72, -headR, -2 * scale);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Swept Platinum Blonde Crown & Side Swoop Bangs
+            ctx.fillStyle = '#fef08a';
+            ctx.strokeStyle = '#ca8a04';
+            ctx.lineWidth = 3.8 * scale;
+            ctx.beginPath();
+            ctx.arc(0, -6 * scale, headR * 1.05, Math.PI * 0.92, Math.PI * 2.08);
+            ctx.quadraticCurveTo(headR * 0.45, -headR * 0.25, -headR * 0.15, -headR * 0.42);
+            ctx.quadraticCurveTo(-headR * 0.65, -headR * 0.22, -headR * 0.98, 2 * scale);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Multi-Spire Ice Tiara
+            drawTiara(0, -headR * 0.96, scale * 1.1, '#7dd3fc', '#ffffff');
+
+            // Movie-Style Expressive Eyes, Brows & Smile
+            drawMovieFaceFeatures(scale, '#0284c7', '#ca8a04', false);
+            ctx.restore();
+        }
+
+        function drawMimmiHead(nose, shoulderMidX, shoulderMidY, scale, torsoAngle) {
+            const headAngle = Math.atan2(nose.y - shoulderMidY, nose.x - shoulderMidX) + Math.PI / 2;
+            const headR = 48 * scale;
+
+            ctx.save();
+            ctx.translate(nose.x, nose.y - 6 * scale);
+            ctx.rotate(Math.max(-0.5, Math.min(0.5, headAngle * 0.7 + torsoAngle * 0.2)));
+
+            // Iconic Large Round Glossy Black Mouse Ears
+            ctx.fillStyle = '#1e293b';
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 4 * scale;
+            [-1, 1].forEach(dir => {
+                ctx.beginPath();
+                ctx.arc(dir * headR * 0.82, -headR * 0.82, headR * 0.58, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = 'rgba(255,255,255,0.16)';
+                ctx.beginPath();
+                ctx.ellipse(dir * headR * 0.76, -headR * 0.92, headR * 0.24, headR * 0.14, dir * -0.4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#1e293b';
+            });
+
+            // Main Black Head
+            ctx.beginPath();
+            ctx.arc(0, 0, headR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Classic Heart-Shaped Peach Muzzle Mask
+            ctx.fillStyle = '#ffedd5';
+            ctx.beginPath();
+            ctx.ellipse(-15 * scale, -5 * scale, 22 * scale, 29 * scale, -0.1, 0, Math.PI * 2);
+            ctx.ellipse(15 * scale, -5 * scale, 22 * scale, 29 * scale, 0.1, 0, Math.PI * 2);
+            ctx.ellipse(0, 17 * scale, 39 * scale, 25 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 3D Pleated Red & White Polka-Dot Bow
+            drawPolkaDotBow(0, -headR * 0.9, scale * 1.15);
+
+            // Large Cartoon Eyes with Long Curved Eyelashes
+            const eyeOffsetX = 18 * scale;
+            const eyeY = -6 * scale;
+            [-eyeOffsetX, eyeOffsetX].forEach((ex, idx) => {
+                const dir = idx === 0 ? -1 : 1;
+                if (state.isBlinking) {
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 4 * scale;
+                    ctx.beginPath();
+                    ctx.arc(ex, eyeY, 10 * scale, 0.1 * Math.PI, 0.9 * Math.PI);
+                    ctx.stroke();
+                } else {
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 3 * scale;
+                    for (let l = 0; l < 3; l++) {
+                        ctx.beginPath();
+                        ctx.moveTo(ex + dir * (6 + l * 3) * scale, eyeY - (10 - l * 3) * scale);
+                        ctx.lineTo(ex + dir * (13 + l * 4) * scale, eyeY - (16 - l * 3) * scale);
+                        ctx.stroke();
+                    }
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 2.5 * scale;
+                    ctx.beginPath();
+                    ctx.ellipse(ex, eyeY, 10 * scale, 15 * scale, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#0f172a';
+                    ctx.beginPath();
+                    ctx.ellipse(ex + dir * -1.5 * scale, eyeY + 2 * scale, 5.5 * scale, 8.5 * scale, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(ex + dir * -3 * scale, eyeY - 1 * scale, 2.3 * scale, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            });
+
+            // Shiny Oval Black Mouse Nose
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.ellipse(0, 8 * scale, 9.5 * scale, 6.2 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.6)';
+            ctx.beginPath();
+            ctx.ellipse(-2.5 * scale, 6 * scale, 3.2 * scale, 1.8 * scale, -0.3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Rosy Cheeks & Wide Happy Smile
+            ctx.fillStyle = 'rgba(244, 63, 94, 0.45)';
+            ctx.beginPath();
+            ctx.ellipse(-26 * scale, 14 * scale, 8.5 * scale, 5.5 * scale, 0, 0, Math.PI * 2);
+            ctx.ellipse(26 * scale, 14 * scale, 8.5 * scale, 5.5 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 3.8 * scale;
+            ctx.fillStyle = '#fb7185';
+            ctx.beginPath();
+            ctx.arc(0, 17 * scale, 14 * scale, 0.08 * Math.PI, 0.92 * Math.PI, false);
+            if (state.excitement > 0.2) {
+                ctx.closePath();
+                ctx.fill();
+            }
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawAnnaHead(nose, shoulderMidX, shoulderMidY, scale, torsoAngle) {
+            const headAngle = Math.atan2(nose.y - shoulderMidY, nose.x - shoulderMidX) + Math.PI / 2;
+            const headR = 48 * scale;
+
+            ctx.save();
+            ctx.translate(nose.x, nose.y - 6 * scale);
+            ctx.rotate(Math.max(-0.5, Math.min(0.5, headAngle * 0.7 + torsoAngle * 0.2)));
+
+            // Two Woven Auburn Braided Pigtails with Teal Ribbon Ties
+            const braidSway = Math.sin(state.time * 3.2) * 3.5 * scale;
+            [-1, 1].forEach(dir => {
+                for (let b = 0; b < 5; b++) {
+                    const bx = dir * (42 + b * 2.5) * scale + braidSway * (b * 0.2);
+                    const by = (18 + b * 14) * scale;
+                    const segR = (11 - b * 0.7) * scale;
+
+                    ctx.fillStyle = b % 2 === 0 ? '#b45309' : '#92400e';
+                    ctx.strokeStyle = '#451a03';
+                    ctx.lineWidth = 3.2 * scale;
+                    ctx.beginPath();
+                    ctx.ellipse(bx, by, segR, segR * 0.82, dir * 0.25, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                }
+
+                ctx.fillStyle = '#38bdf8';
+                ctx.beginPath();
+                ctx.arc(dir * 52 * scale + braidSway, 86 * scale, 6 * scale, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // Warm Peachy Face with Cute Freckles
+            const faceGrad = ctx.createRadialGradient(-10 * scale, -10 * scale, 8 * scale, 0, 0, headR);
+            faceGrad.addColorStop(0, '#fff1eb');
+            faceGrad.addColorStop(1, '#ffd5be');
+
+            ctx.fillStyle = faceGrad;
+            ctx.strokeStyle = '#78350f';
+            ctx.lineWidth = 4.2 * scale;
+            ctx.beginPath();
+            ctx.arc(0, -2 * scale, headR, Math.PI, Math.PI * 2);
+            ctx.quadraticCurveTo(headR, headR * 0.72, 0, headR * 0.98);
+            ctx.quadraticCurveTo(-headR, headR * 0.72, -headR, -2 * scale);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Auburn Hair Parted with Swept Bangs
+            ctx.fillStyle = '#b45309';
+            ctx.strokeStyle = '#451a03';
+            ctx.lineWidth = 3.8 * scale;
+            ctx.beginPath();
+            ctx.arc(0, -5 * scale, headR * 1.05, Math.PI * 0.94, Math.PI * 2.06);
+            ctx.quadraticCurveTo(headR * 0.45, -headR * 0.25, 0, -headR * 0.48);
+            ctx.quadraticCurveTo(-headR * 0.45, -headR * 0.25, -headR * 0.98, 2 * scale);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Anna's Iconic Platinum-Blonde Streak
+            ctx.strokeStyle = '#f8fafc';
+            ctx.lineWidth = 6.5 * scale;
+            ctx.beginPath();
+            ctx.moveTo(12 * scale, -headR * 0.74);
+            ctx.quadraticCurveTo(28 * scale, -headR * 0.45, 36 * scale, -headR * 0.06);
+            ctx.stroke();
+
+            // Golden Arendelle Filigree Tiara
+            drawTiara(0, -headR * 0.96, scale * 1.1, '#facc15', '#db2777');
+
+            // Movie-Style Expressive Eyes, Brows & Freckled Smile
+            drawMovieFaceFeatures(scale, '#0d9488', '#78350f', true);
+            ctx.restore();
+        }
+
+        function drawMovieFaceFeatures(scale, irisColor, browColor, hasFreckles = false) {
+            const eyeOffsetX = 19 * scale;
+            const eyeY = -5 * scale;
+            const browLift = state.excitement * 5 * scale;
+
+            [-eyeOffsetX, eyeOffsetX].forEach((ex, idx) => {
+                const dir = idx === 0 ? -1 : 1;
+
+                ctx.strokeStyle = browColor;
+                ctx.lineWidth = 3.2 * scale;
+                ctx.beginPath();
+                ctx.moveTo(ex - 10 * scale, eyeY - 16 * scale - browLift);
+                ctx.quadraticCurveTo(ex, eyeY - 21 * scale - browLift, ex + 10 * scale, eyeY - 16 * scale - browLift);
+                ctx.stroke();
+
+                if (state.isBlinking) {
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 3.8 * scale;
+                    ctx.beginPath();
+                    ctx.arc(ex, eyeY, 10 * scale, 0.1 * Math.PI, 0.9 * Math.PI);
+                    ctx.stroke();
+                } else {
+                    ctx.strokeStyle = '#0f172a';
+                    ctx.lineWidth = 3.5 * scale;
+                    ctx.beginPath();
+                    ctx.arc(ex, eyeY, 12.5 * scale, Math.PI * 1.1, Math.PI * 1.9);
+                    ctx.lineTo(ex + dir * 15 * scale, eyeY - 6 * scale);
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(ex, eyeY, 12 * scale, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = irisColor;
+                    ctx.beginPath();
+                    ctx.arc(ex, eyeY + 0.5 * scale, 7.2 * scale, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#0f172a';
+                    ctx.beginPath();
+                    ctx.arc(ex, eyeY + 0.5 * scale, 3.8 * scale, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(ex + 2.8 * scale, eyeY - 2.5 * scale, 2.6 * scale, 0, Math.PI * 2);
+                    ctx.arc(ex - 2.2 * scale, eyeY + 2.5 * scale, 1.3 * scale, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            });
+
+            ctx.strokeStyle = 'rgba(180, 83, 9, 0.45)';
+            ctx.lineWidth = 2.5 * scale;
+            ctx.beginPath();
+            ctx.arc(0, 7 * scale, 3.5 * scale, 0.15 * Math.PI, 0.85 * Math.PI);
+            ctx.stroke();
+
+            ctx.fillStyle = 'rgba(244, 114, 182, 0.5)';
+            ctx.beginPath();
+            ctx.ellipse(-27 * scale, 11 * scale, 8.5 * scale, 5.5 * scale, 0, 0, Math.PI * 2);
+            ctx.ellipse(27 * scale, 11 * scale, 8.5 * scale, 5.5 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (hasFreckles) {
+                ctx.fillStyle = 'rgba(146, 64, 14, 0.55)';
+                [-24, -19, -22, 24, 19, 22].forEach((fx, i) => {
+                    ctx.beginPath();
+                    ctx.arc(fx * scale, (8 + (i % 3) * 3) * scale, 1.4 * scale, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            }
+
+            ctx.strokeStyle = '#9f1239';
+            ctx.lineWidth = 3.5 * scale;
+            if (state.excitement > 0.25) {
+                ctx.fillStyle = '#fb7185';
+                ctx.beginPath();
+                ctx.arc(0, 17 * scale, 12.5 * scale, 0, Math.PI, false);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            } else {
+                ctx.beginPath();
+                ctx.arc(0, 14 * scale, 13 * scale, 0.16 * Math.PI, 0.84 * Math.PI);
+                ctx.stroke();
+            }
+        }
+
+        function drawMimmiGlove(wx, wy, ex, ey, scale) {
+            const ang = Math.atan2(wy - ey, wx - ex);
+            ctx.save();
+            ctx.translate(wx, wy);
+            ctx.rotate(ang);
+
+            // Glove Cuff
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 3.5 * scale;
+            ctx.beginPath();
+            ctx.roundRect(-14 * scale, -11 * scale, 11 * scale, 22 * scale, 5 * scale);
+            ctx.fill();
+            ctx.stroke();
+
+            // Main Cartoon Glove Mitten + Thumb
+            ctx.beginPath();
+            ctx.arc(4 * scale, 0, 16 * scale, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.ellipse(2 * scale, -14 * scale, 7 * scale, 5 * scale, -0.4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // 3 Classic Black Cartoon Glove Dart Lines
+            ctx.lineWidth = 2.2 * scale;
+            [-5, 0, 5].forEach(dy => {
+                ctx.beginPath();
+                ctx.moveTo(0, dy * scale);
+                ctx.lineTo(10 * scale, dy * scale);
+                ctx.stroke();
+            });
+
+            ctx.restore();
+        }
+
+        function drawIceSlipper(x, y, scale, dir) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.fillStyle = '#bae6fd';
+            ctx.strokeStyle = '#0284c7';
+            ctx.lineWidth = 3.2 * scale;
+            ctx.beginPath();
+            ctx.ellipse(dir * 9 * scale, 7 * scale, 19 * scale, 9 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(dir * 13 * scale, 3 * scale, 4 * scale, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawMagicHand(x, y, scale, fill, stroke, sparkleColor) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.fillStyle = sparkleColor + '44';
+            ctx.beginPath();
+            ctx.arc(0, 0, 26 * scale, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = fill;
+            ctx.strokeStyle = stroke;
+            ctx.lineWidth = 3.5 * scale;
+            ctx.beginPath();
+            ctx.arc(0, 0, 14 * scale, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawTiara(x, y, scale, mainColor, gemColor) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.fillStyle = mainColor;
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 3 * scale;
+            ctx.beginPath();
+            ctx.moveTo(-24 * scale, 4 * scale);
+            ctx.lineTo(-16 * scale, -14 * scale);
+            ctx.lineTo(-7 * scale, -4 * scale);
+            ctx.lineTo(0, -22 * scale);
+            ctx.lineTo(7 * scale, -4 * scale);
+            ctx.lineTo(16 * scale, -14 * scale);
+            ctx.lineTo(24 * scale, 4 * scale);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = gemColor;
+            ctx.beginPath();
+            ctx.arc(0, -8 * scale, 4 * scale, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawPolkaDotBow(x, y, scale) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.fillStyle = '#f43f5e';
+            ctx.strokeStyle = '#881337';
+            ctx.lineWidth = 3.5 * scale;
+
+            [-1, 1].forEach(dir => {
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.bezierCurveTo(dir * 18 * scale, -26 * scale, dir * 42 * scale, -18 * scale, dir * 36 * scale, 4 * scale);
+                ctx.bezierCurveTo(dir * 32 * scale, 20 * scale, dir * 12 * scale, 16 * scale, 0, 2 * scale);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(dir * 20 * scale, -7 * scale, 4.2 * scale, 0, Math.PI * 2);
+                ctx.arc(dir * 24 * scale, 6 * scale, 3.8 * scale, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#f43f5e';
+            });
+
+            ctx.beginPath();
+            ctx.roundRect(-8 * scale, -8 * scale, 16 * scale, 16 * scale, 5 * scale);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawSnowflakeShape(x, y, r) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+            ctx.lineWidth = Math.max(1.5, r * 0.18);
+            for (let i = 0; i < 6; i++) {
+                ctx.rotate(Math.PI / 3);
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(0, -r);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        function drawHeartShape(x, y, r, fill, stroke) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.fillStyle = fill;
+            ctx.strokeStyle = stroke;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(0, r * 0.45);
+            ctx.bezierCurveTo(-r * 1.1, -r * 0.35, -r * 0.55, -r * 1.15, 0, -r * 0.45);
+            ctx.bezierCurveTo(r * 0.55, -r * 1.15, r * 1.1, -r * 0.35, 0, r * 0.45);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawMimmiShoe(x, y, scale, dir) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.fillStyle = '#facc15';
+            ctx.strokeStyle = '#854d0e';
+            ctx.lineWidth = 4 * scale;
+            ctx.beginPath();
+            ctx.ellipse(dir * 10 * scale, 6 * scale, 24 * scale, 14 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.ellipse(dir * 6 * scale, -5 * scale, 7 * scale, 4.5 * scale, -0.3, 0, Math.PI * 2);
+            ctx.ellipse(dir * 14 * scale, -5 * scale, 7 * scale, 4.5 * scale, 0.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawAnnaBoot(x, y, scale, dir) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.fillStyle = '#1e293b';
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 3.2 * scale;
+            ctx.beginPath();
+            ctx.roundRect(-12 * scale, -14 * scale, 24 * scale, 28 * scale, 8 * scale);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.ellipse(dir * 9 * scale, 9 * scale, 19 * scale, 10 * scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // --- 10. RENDER FLOATING TARGETS, PARTICLES & PICTURE-IN-PICTURE CAM ---
+        function drawTargetsAndParticles() {
+            state.targets.forEach(t => {
+                ctx.save();
+                ctx.translate(t.x, t.y);
+                ctx.rotate(Math.sin(t.wobble) * 0.18);
+
+                if (t.type === 'star') {
+                    drawStarShape(0, 0, 5, t.radius, t.radius * 0.48, '#facc15', '#b45309');
+                } else if (t.type === 'heart') {
+                    drawHeartShape(0, 0, t.radius * 0.95, '#f43f5e', '#ffffff');
+                } else {
+                    ctx.fillStyle = 'rgba(224, 242, 254, 0.45)';
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, t.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    drawSnowflakeShape(0, 0, t.radius * 0.65);
+                }
+                ctx.restore();
+            });
+
+            state.particles.forEach(p => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+        }
+
+        function drawStarShape(cx, cy, spikes, outerR, innerR, fill, stroke) {
+            let rot = (Math.PI / 2) * 3;
+            const step = Math.PI / spikes;
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - outerR);
+            for (let i = 0; i < spikes; i++) {
+                ctx.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+                rot += step;
+                ctx.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+                rot += step;
+            }
+            ctx.closePath();
+            ctx.fillStyle = fill;
+            ctx.fill();
+            ctx.strokeStyle = stroke;
+            ctx.lineWidth = 3;
+            ctx.stroke();
+        }
+
+        function drawCameraPip(W, H) {
+            if (!state.cameraActive || !state.showPip || video.readyState < 2) return;
+
+            const pipW = W < 640 ? 110 : 155;
+            const pipH = pipW * 0.75;
+            const pad = 16;
+            const x = W - pipW - pad;
+            const y = H - pipH - (W < 640 ? 135 : 95);
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.roundRect(x, y, pipW, pipH, 18);
+            ctx.clip();
+
+            if (state.mirror) {
+                ctx.translate(x + pipW, y);
+                ctx.scale(-1, 1);
+                ctx.drawImage(video, 0, 0, pipW, pipH);
+            } else {
+                ctx.drawImage(video, x, y, pipW, pipH);
+            }
+            ctx.restore();
+
+            ctx.save();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.roundRect(x, y, pipW, pipH, 18);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // --- 11. MAIN ANIMATION LOOP ---
+        let lastTime = performance.now();
+        function animateLoop(now) {
+            const dt = Math.min((now - lastTime) / 1000, 0.1);
+            lastTime = now;
+
+            const W = window.innerWidth;
+            const H = window.innerHeight;
+
+            updateSimulation(dt);
+            drawBackground(W, H);
+            drawCartoonCharacter(W, H);
+            drawTargetsAndParticles();
+            drawCameraPip(W, H);
+
+            requestAnimationFrame(animateLoop);
+        }
+
+        // --- 12. INTERACTIVE UI EVENT LISTENERS ---
+        btnStartCamera.addEventListener('click', startMagicCamera);
+        btnStartDemoDirect.addEventListener('click', enterDemoMode);
+        document.getElementById('btnPlayDemo').addEventListener('click', enterDemoMode);
+
+        // Body Joint Dots Toggle
+        const btnSkeleton = document.getElementById('btnSkeleton');
+        btnSkeleton.addEventListener('click', () => {
+            state.showSkeleton = !state.showSkeleton;
+            sfx.playBoing();
+            const label = btnSkeleton.querySelector('span:last-child');
+            if (label) label.textContent = `Joints: ${state.showSkeleton ? 'ON' : 'OFF'}`;
+        });
+
+        // Mirror Toggle
+        const btnMirror = document.getElementById('btnMirror');
+        btnMirror.addEventListener('click', () => {
+            state.mirror = !state.mirror;
+            sfx.playBoing();
+            const label = btnMirror.querySelector('span:last-child');
+            if (label) label.textContent = `Mirror: ${state.mirror ? 'ON' : 'OFF'}`;
+        });
+
+        // Peek Camera Toggle
+        const btnPip = document.getElementById('btnPip');
+        btnPip.addEventListener('click', () => {
+            state.showPip = !state.showPip;
+            sfx.playBoing();
+        });
+
+        // Sound Toggle
+        const btnSound = document.getElementById('btnSound');
+        const soundIcon = document.getElementById('soundIcon');
+        btnSound.addEventListener('click', () => {
+            sfx.enabled = !sfx.enabled;
+            soundIcon.textContent = sfx.enabled ? '🔊' : '🔇';
+            if (sfx.enabled) sfx.playPop(true);
+        });
+
+        // Character Switcher Buttons
+        document.querySelectorAll('.char-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.char-btn').forEach(b => b.classList.remove('toy-btn-active'));
+                btn.classList.add('toy-btn-active');
+                state.character = btn.dataset.char;
+                state.excitement = 1.0;
+                sfx.playBoing();
+            });
+        });
+
+        // World Switcher Buttons
+        document.querySelectorAll('.bg-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.bg-btn').forEach(b => b.classList.remove('toy-btn-active'));
+                btn.classList.add('toy-btn-active');
+                state.background = btn.dataset.bg;
+                sfx.playPop(true);
+            });
+        });
+
+        // Start animation loop on window load
+        window.onload = function () {
+            lastTime = performance.now();
+            requestAnimationFrame(animateLoop);
+        };
+    </script>
+</body>
+</html>
