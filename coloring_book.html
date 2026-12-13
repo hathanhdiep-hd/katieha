@@ -1,0 +1,1373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Magical Coloring Book</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Kid-friendly rounded font -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Fredoka', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            background-color: #f0f9ff;
+            background-image: radial-gradient(#bae6fd 1.5px, transparent 1.5px);
+            background-size: 24px 24px;
+        }
+
+        /* CSS Fullscreen fallback when iframe sandbox blocks native requestFullscreen */
+        body.css-fullscreen {
+            position: fixed !important;
+            inset: 0 !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            z-index: 9999 !important;
+        }
+
+        /* Tactile button animations */
+        .tool-btn {
+            transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+        }
+        .tool-btn:active {
+            transform: scale(0.94);
+        }
+        .tool-active {
+            background-color: #0284c7 !important;
+            color: #ffffff !important;
+            box-shadow: 0 6px 14px -2px rgba(2, 132, 199, 0.45), 0 0 0 2px #ffffff, 0 0 0 4px #0284c7;
+        }
+
+        .swatch-btn {
+            transition: transform 0.14s ease;
+        }
+        .swatch-btn:hover {
+            transform: scale(1.1);
+        }
+        .swatch-active {
+            transform: scale(1.18);
+            box-shadow: 0 0 0 2.5px #ffffff, 0 0 0 5px #0f172a;
+            z-index: 10;
+        }
+
+        /* 4:3 Paper Viewport centered in stage and scaled cleanly via CSS transform */
+        #paperViewport {
+            aspect-ratio: 4 / 3;
+            width: min(100%, calc((100vh - 135px) * 4 / 3));
+            max-height: 100%;
+            background-color: #ffffff;
+            transform-origin: center center;
+            will-change: transform;
+            touch-action: none;
+            box-shadow: 0 20px 30px -10px rgba(15, 23, 42, 0.18), 0 4px 12px -2px rgba(15, 23, 42, 0.08);
+        }
+
+        @media (max-width: 640px) {
+            #paperViewport {
+                width: min(100%, calc((100vh - 175px) * 4 / 3));
+            }
+        }
+    </style>
+</head>
+<body class="h-screen w-screen overflow-hidden flex flex-col text-slate-800">
+
+    <!-- =========================================================================
+         TOP HEADER BAR (Compact to maximize drawing space)
+         ========================================================================= -->
+    <header class="bg-white/95 backdrop-blur-md border-b-2 border-sky-200 px-2 py-1.5 sm:px-3 flex items-center justify-between gap-1.5 shrink-0 z-20 shadow-sm">
+        <!-- Brand & Active Picture Name -->
+        <div class="flex items-center gap-2 min-w-0">
+            <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-pink-500 via-purple-500 to-indigo-500 flex items-center justify-center text-white text-base shadow-sm shrink-0">
+                <i class="fa-solid fa-palette"></i>
+            </div>
+            <div class="hidden lg:block truncate">
+                <h1 class="text-sm font-bold bg-gradient-to-r from-pink-600 to-indigo-600 bg-clip-text text-transparent leading-none">
+                    Magical Coloring Book
+                </h1>
+                <p id="currentPicTitle" class="text-[11px] font-medium text-slate-500 truncate mt-0.5">Cute Kitty</p>
+            </div>
+        </div>
+
+        <!-- Center Picture, Blank Page, Protect Lines & Pen-Only Controls -->
+        <div class="flex items-center gap-1 sm:gap-1.5 overflow-x-auto py-0.5">
+            <button id="choosePicBtn" type="button" class="tool-btn flex items-center gap-1.5 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white font-bold px-2.5 py-1.5 sm:px-3 rounded-xl shadow-sm border-b-2 border-orange-600 text-xs shrink-0">
+                <i class="fa-solid fa-images"></i>
+                <span>Choose Picture</span>
+            </button>
+
+            <button id="blankPageBtn" type="button" title="Start a blank white sheet for free drawing or writing" class="tool-btn flex items-center gap-1 bg-violet-100 hover:bg-violet-200 text-violet-800 font-bold px-2.5 py-1.5 rounded-xl border-b-2 border-violet-300 text-xs shrink-0">
+                <i class="fa-regular fa-file"></i>
+                <span class="hidden sm:inline">Blank Page</span>
+            </button>
+
+            <button id="protectLinesBtn" type="button" title="Keep black outlines on top so you never color over them" class="tool-btn flex items-center gap-1 bg-teal-100 hover:bg-teal-200 text-teal-800 font-bold px-2.5 py-1.5 rounded-xl border-b-2 border-teal-300 text-xs shrink-0">
+                <i id="protectLinesIcon" class="fa-solid fa-shield-halved text-teal-600"></i>
+                <span id="protectLinesText">Protect Lines: ON</span>
+            </button>
+
+            <button id="penOnlyBtn" type="button" title="Palm Rejection: Ignore hand/finger touches so only a stylus pen draws" class="tool-btn flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-2.5 py-1.5 rounded-xl border-b-2 border-slate-300 text-xs shrink-0">
+                <i id="penOnlyIcon" class="fa-solid fa-pen-nib text-slate-500"></i>
+                <span id="penOnlyText">Pen Only: OFF</span>
+            </button>
+        </div>
+
+        <!-- Right Actions: Undo, Clear, Save PNG, Fullscreen -->
+        <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <button id="undoBtn" type="button" title="Undo last step" class="tool-btn flex items-center gap-1 bg-sky-100 hover:bg-sky-200 text-sky-700 font-semibold px-2.5 py-1.5 rounded-xl border-b-2 border-sky-300 disabled:opacity-40 disabled:pointer-events-none text-xs">
+                <i class="fa-solid fa-rotate-left"></i>
+                <span class="hidden md:inline">Undo</span>
+            </button>
+
+            <button id="clearBtn" type="button" title="Clear colors and start page over" class="tool-btn flex items-center gap-1 bg-rose-100 hover:bg-rose-200 text-rose-700 font-semibold px-2.5 py-1.5 rounded-xl border-b-2 border-rose-300 text-xs">
+                <i class="fa-solid fa-trash-can"></i>
+                <span class="hidden md:inline">Clear</span>
+            </button>
+
+            <button id="saveBtn" type="button" title="Save artwork as PNG" class="tool-btn flex items-center gap-1 bg-emerald-500 hover:bg-emerald-600 text-white font-semibold px-2.5 py-1.5 rounded-xl border-b-2 border-emerald-700 shadow-sm text-xs">
+                <i class="fa-solid fa-download"></i>
+                <span class="hidden sm:inline">Save PNG</span>
+            </button>
+
+            <button id="fullscreenBtn" type="button" title="Toggle Fullscreen" class="tool-btn flex items-center gap-1 bg-indigo-500 hover:bg-indigo-600 text-white font-semibold px-2.5 py-1.5 rounded-xl border-b-2 border-indigo-700 shadow-sm text-xs">
+                <i id="fullscreenIcon" class="fa-solid fa-expand"></i>
+                <span id="fullscreenText" class="hidden md:inline">Fullscreen</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- =========================================================================
+         CENTER WORKSPACE: LEFT COMPACT TOOLBAR + MAXIMIZED CANVAS STAGE
+         ========================================================================= -->
+    <main class="flex-1 flex flex-row items-stretch overflow-hidden p-1.5 sm:p-2 gap-1.5 sm:gap-2">
+
+        <!-- LEFT VERTICAL COMPACT TOOLBAR -->
+        <aside class="w-14 sm:w-16 bg-white/95 backdrop-blur-sm rounded-2xl p-1.5 border-2 border-sky-200 shadow-sm flex flex-col items-center justify-between shrink-0 overflow-y-auto z-10">
+            <!-- Tools -->
+            <div class="flex flex-col items-center gap-1.5 w-full">
+                <button id="tool-bucket" type="button" title="Fill Tool (Tap inside a shape)" class="tool-btn tool-active flex flex-col items-center justify-center w-full py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">
+                    <i class="fa-solid fa-fill-drip text-sm sm:text-base"></i>
+                    <span class="text-[9px] mt-0.5">Fill</span>
+                </button>
+
+                <button id="tool-brush" type="button" title="Brush Tool" class="tool-btn flex flex-col items-center justify-center w-full py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">
+                    <i class="fa-solid fa-paintbrush text-sm sm:text-base"></i>
+                    <span class="text-[9px] mt-0.5">Brush</span>
+                </button>
+
+                <button id="tool-pencil" type="button" title="Fine Pencil (Writing & Details)" class="tool-btn flex flex-col items-center justify-center w-full py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">
+                    <i class="fa-solid fa-pencil text-sm sm:text-base"></i>
+                    <span class="text-[9px] mt-0.5">Pencil</span>
+                </button>
+
+                <button id="tool-eraser" type="button" title="Eraser Tool" class="tool-btn flex flex-col items-center justify-center w-full py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">
+                    <i class="fa-solid fa-eraser text-sm sm:text-base"></i>
+                    <span class="text-[9px] mt-0.5">Eraser</span>
+                </button>
+
+                <button id="tool-move" type="button" title="Move / Pan Paper When Zoomed In" class="tool-btn flex flex-col items-center justify-center w-full py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">
+                    <i class="fa-solid fa-hand text-sm sm:text-base"></i>
+                    <span class="text-[9px] mt-0.5">Move</span>
+                </button>
+            </div>
+
+            <div class="w-8 h-0.5 bg-slate-200 rounded-full my-1 shrink-0"></div>
+
+            <!-- 4 Tip Sizes: Fine (2px), Small (6px), Medium (16px), Large (32px) -->
+            <div class="flex flex-col items-center gap-1 w-full">
+                <span class="text-[9px] font-bold uppercase tracking-wider text-slate-400">Size</span>
+
+                <button type="button" data-size="2" title="Fine (2px - Writing & Details)" class="size-btn w-8 h-8 rounded-full bg-slate-100 hover:bg-sky-100 flex items-center justify-center border-2 border-transparent">
+                    <span class="w-1 h-1 rounded-full bg-slate-800"></span>
+                </button>
+
+                <button type="button" data-size="6" title="Small (6px)" class="size-btn w-8 h-8 rounded-full bg-slate-100 hover:bg-sky-100 flex items-center justify-center border-2 border-transparent">
+                    <span class="w-2 h-2 rounded-full bg-slate-800"></span>
+                </button>
+
+                <button type="button" data-size="16" title="Medium (16px)" class="size-btn w-8 h-8 rounded-full bg-sky-100 border-2 border-sky-500 flex items-center justify-center">
+                    <span class="w-3.5 h-3.5 rounded-full bg-slate-800"></span>
+                </button>
+
+                <button type="button" data-size="32" title="Large (32px)" class="size-btn w-8 h-8 rounded-full bg-slate-100 hover:bg-sky-100 flex items-center justify-center border-2 border-transparent">
+                    <span class="w-5 h-5 rounded-full bg-slate-800"></span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- MAXIMIZED CANVAS STAGE -->
+        <div id="canvasStage" class="flex-1 h-full flex items-center justify-center relative overflow-hidden rounded-2xl bg-sky-100/60 border-2 border-sky-200/80">
+            
+            <!-- Dual-Layer Paper Viewport (1000x750 internal coordinate grid) -->
+            <div id="paperViewport" class="relative rounded-2xl overflow-hidden border-2 border-white flex items-center justify-center cursor-crosshair">
+                <!-- Bottom Layer: Holds all user coloring, brush/pencil strokes, and fills -->
+                <canvas id="paintCanvas" width="1000" height="750" class="w-full h-full block relative z-[1]"></canvas>
+
+                <!-- Top Layer: Holds crisp black outlines of coloring page -->
+                <canvas id="outlineCanvas" width="1000" height="750" class="w-full h-full block absolute inset-0 pointer-events-none z-[2]"></canvas>
+
+                <!-- CORS Fallback Image Overlay (only shown if external site blocks canvas pixel read) -->
+                <img id="corsFallbackImg" alt="Coloring outline" class="hidden w-full h-full object-contain absolute inset-0 pointer-events-none z-[2]" style="mix-blend-mode: multiply;">
+
+                <!-- Loading Spinner -->
+                <div id="loadingOverlay" class="hidden absolute inset-0 bg-white/90 backdrop-blur-sm flex flex-col items-center justify-center z-10">
+                    <div class="w-10 h-10 border-4 border-sky-200 border-t-sky-500 rounded-full animate-spin mb-2"></div>
+                    <p class="text-sky-700 font-bold text-base">Loading picture...</p>
+                </div>
+            </div>
+
+            <!-- Palm Rejection Indicator Pill -->
+            <div id="penOnlyPill" class="hidden absolute top-2.5 left-2.5 z-20 bg-purple-600/95 text-white px-3 py-1 rounded-full shadow-md text-xs font-bold flex items-center gap-1.5 pointer-events-none">
+                <i class="fa-solid fa-pen-nib"></i>
+                <span>Palm Rejection ON (Pen Only)</span>
+            </div>
+
+            <!-- External CORS Info Banner -->
+            <div id="corsBanner" class="hidden absolute top-2.5 right-2.5 z-20 bg-amber-100 border-2 border-amber-400 text-amber-900 px-3 py-1 rounded-xl shadow text-xs font-semibold flex items-center gap-1.5 pointer-events-none">
+                <i class="fa-solid fa-circle-info text-amber-600"></i>
+                <span>External image: use Brush or Pencil</span>
+            </div>
+
+            <!-- Floating Zoom Controls (Bottom-Right of Canvas Stage) -->
+            <div class="absolute bottom-2.5 right-2.5 z-20 flex items-center gap-1 bg-white/95 backdrop-blur-md px-2 py-1 rounded-2xl shadow-lg border-2 border-sky-200">
+                <button id="zoomOutBtn" type="button" title="Zoom Out (-)" class="w-8 h-8 rounded-xl bg-sky-50 hover:bg-sky-100 active:scale-95 text-sky-700 flex items-center justify-center font-bold">
+                    <i class="fa-solid fa-minus text-xs"></i>
+                </button>
+                <button id="zoomResetBtn" type="button" title="Reset Zoom to 100%" class="px-2 h-8 rounded-xl hover:bg-slate-100 text-xs font-bold text-slate-700 min-w-[3.2rem] text-center">
+                    <span id="zoomLabel">100%</span>
+                </button>
+                <button id="zoomInBtn" type="button" title="Zoom In (+)" class="w-8 h-8 rounded-xl bg-sky-50 hover:bg-sky-100 active:scale-95 text-sky-700 flex items-center justify-center font-bold">
+                    <i class="fa-solid fa-plus text-xs"></i>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- =========================================================================
+         BOTTOM COMPACT COLOR PALETTE BAR (20 Vibrant Colors + Custom Picker)
+         ========================================================================= -->
+    <footer class="bg-white/95 backdrop-blur-md border-t-2 border-sky-200 px-2 py-1.5 sm:px-4 flex items-center justify-center gap-2 shrink-0 z-20">
+        <div id="colorPalette" class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto py-0.5 px-1 max-w-full">
+            <!-- 20 swatches populated by JavaScript -->
+        </div>
+
+        <label class="shrink-0 flex items-center gap-1 bg-gradient-to-tr from-rose-400 via-amber-300 to-cyan-400 p-0.5 rounded-xl cursor-pointer shadow-sm hover:scale-105 transition-transform" title="Choose any custom color">
+            <div class="bg-white/95 px-2.5 py-1 rounded-lg flex items-center gap-1">
+                <i class="fa-solid fa-eye-dropper text-slate-700 text-xs"></i>
+                <span class="text-xs font-bold text-slate-700 hidden sm:inline">Custom</span>
+            </div>
+            <input type="color" id="customColorInput" value="#ef4444" class="sr-only">
+        </label>
+    </footer>
+
+    <!-- =========================================================================
+         CHOOSE PICTURE GALLERY MODAL
+         ========================================================================= -->
+    <div id="galleryModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-6">
+        <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[88vh] flex flex-col border-4 border-sky-300 shadow-2xl overflow-hidden">
+            <div class="px-5 py-3.5 bg-gradient-to-r from-sky-400 to-indigo-500 text-white flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <i class="fa-solid fa-images text-xl"></i>
+                    <div>
+                        <h2 class="text-lg sm:text-xl font-bold">Choose a Picture to Color</h2>
+                        <p class="text-xs text-sky-100">Tap any picture or pick a Blank Page to draw freely</p>
+                    </div>
+                </div>
+                <button id="closeGalleryBtn" type="button" class="w-9 h-9 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center text-white text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div id="galleryGrid" class="p-4 sm:p-5 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-4 bg-sky-50/70">
+                <!-- Populated from coloringPages array -->
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================================
+         CLEAR PAGE CONFIRMATION MODAL (No browser confirm() used)
+         ========================================================================= -->
+    <div id="clearModal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 border-4 border-rose-300 shadow-2xl text-center">
+            <div class="w-14 h-14 rounded-full bg-rose-100 text-rose-500 flex items-center justify-center text-2xl mx-auto mb-3">
+                <i class="fa-solid fa-rotate-right"></i>
+            </div>
+            <h3 class="text-xl font-bold text-slate-800 mb-1.5">Clear This Page?</h3>
+            <p class="text-slate-600 text-sm mb-5">This will erase all your colors so you can start fresh.</p>
+            <div class="flex items-center gap-3">
+                <button id="clearCancelBtn" type="button" class="flex-1 py-2.5 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">
+                    Keep Coloring
+                </button>
+                <button id="clearConfirmBtn" type="button" class="flex-1 py-2.5 px-4 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm shadow-md">
+                    Yes, Clear!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Toast Notification -->
+    <div id="toast" class="pointer-events-none fixed bottom-16 left-1/2 -translate-x-1/2 bg-slate-800/95 text-white px-4 py-2 rounded-full shadow-xl font-semibold text-xs sm:text-sm opacity-0 transition-opacity duration-200 z-50 flex items-center gap-2">
+        <i class="fa-solid fa-sparkles text-amber-400"></i>
+        <span id="toastText">Ready!</span>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         *  PARENT PICTURE ARRAY: PASTE NEW COLORING PAGE LINKS HERE!
+         * ============================================================================
+         *  To add any picture your daughter likes:
+         *  1. Copy the image URL (e.g., from supercoloring.com or any coloring site).
+         *  2. Add a new object inside `coloringPages` below:
+         *     {
+         *         title: "Cute Puppy",
+         *         url: "https://example.com/cute-puppy.png"
+         *     },
+         * ============================================================================
+         */
+        const coloringPages = [
+            {
+                title: "Cute Kitty",
+                url: "data:image/svg+xml;utf8," + encodeURIComponent(`
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 750" width="1000" height="750">
+                        <rect width="1000" height="750" fill="#ffffff"/>
+                        <!-- Tail -->
+                        <path d="M635 575 C735 560, 775 450, 710 410 C675 390, 650 435, 680 465 C700 485, 665 525, 615 530" fill="#ffffff" stroke="#000000" stroke-width="10" stroke-linecap="round"/>
+                        <!-- Body -->
+                        <path d="M385 425 C340 515, 340 640, 400 665 L600 665 C660 640, 660 515, 615 425 Z" fill="#ffffff" stroke="#000000" stroke-width="10" stroke-linejoin="round"/>
+                        <!-- Tummy -->
+                        <ellipse cx="500" cy="555" rx="72" ry="85" fill="#ffffff" stroke="#000000" stroke-width="8"/>
+                        <!-- Paws -->
+                        <ellipse cx="418" cy="658" rx="44" ry="26" fill="#ffffff" stroke="#000000" stroke-width="10"/>
+                        <ellipse cx="582" cy="658" rx="44" ry="26" fill="#ffffff" stroke="#000000" stroke-width="10"/>
+                        <!-- Ears -->
+                        <polygon points="345,265 325,115 445,190" fill="#ffffff" stroke="#000000" stroke-width="10" stroke-linejoin="round"/>
+                        <polygon points="362,240 348,150 422,200" fill="#ffffff" stroke="#000000" stroke-width="7" stroke-linejoin="round"/>
+                        <polygon points="655,265 675,115 555,190" fill="#ffffff" stroke="#000000" stroke-width="10" stroke-linejoin="round"/>
+                        <polygon points="638,240 652,150 578,200" fill="#ffffff" stroke="#000000" stroke-width="7" stroke-linejoin="round"/>
+                        <!-- Head -->
+                        <ellipse cx="500" cy="305" rx="180" ry="150" fill="#ffffff" stroke="#000000" stroke-width="10"/>
+                        <!-- Hair Bow -->
+                        <polygon points="618,180 575,148 580,205" fill="#ffffff" stroke="#000000" stroke-width="8" stroke-linejoin="round"/>
+                        <polygon points="632,180 682,155 670,212" fill="#ffffff" stroke="#000000" stroke-width="8" stroke-linejoin="round"/>
+                        <circle cx="625" cy="182" r="15" fill="#ffffff" stroke="#000000" stroke-width="8"/>
+                        <!-- Eyes -->
+                        <circle cx="430" cy="292" r="30" fill="#ffffff" stroke="#000000" stroke-width="8"/>
+                        <circle cx="438" cy="284" r="11" fill="#000000"/>
+                        <circle cx="570" cy="292" r="30" fill="#ffffff" stroke="#000000" stroke-width="8"/>
+                        <circle cx="578" cy="284" r="11" fill="#000000"/>
+                        <!-- Nose & Smile -->
+                        <polygon points="485,338 515,338 500,358" fill="#ffffff" stroke="#000000" stroke-width="8" stroke-linejoin="round"/>
+                        <path d="M455 372 Q478 398 500 368 Q522 398 545 372" fill="none" stroke="#000000" stroke-width="8" stroke-linecap="round"/>
+                        <!-- Whiskers -->
+                        <line x1="285" y1="305" x2="368" y2="318" stroke="#000000" stroke-width="8" stroke-linecap="round"/>
+                        <line x1="292" y1="350" x2="368" y2="348" stroke="#000000" stroke-width="8" stroke-linecap="round"/>
+                        <line x1="715" y1="305" x2="632" y2="318" stroke="#000000" stroke-width="8" stroke-linecap="round"/>
+                        <line x1="708" y1="350" x2="632" y2="348" stroke="#000000" stroke-width="8" stroke-linecap="round"/>
+                    </svg>
+                `)
+            },
+            {
+                title: "Magical Unicorn",
+                url: "data:image/svg+xml;utf8," + encodeURIComponent(`
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 750" width="1000" height="750">
+                        <rect width="1000" height="750" fill="#ffffff"/>
+                        <!-- Stars -->
+                        <polygon points="225,135 238,168 274,168 245,190 256,224 225,202 194,224 205,190 176,168 212,168" fill="#ffffff" stroke="#000000" stroke-width="8" stroke-linejoin="round"/>
+                        <polygon points="765,175 775,200 802,200 780,216 788,242 765,226 742,242 750,216 728,200 755,200" fill="#ffffff" stroke="#000000" stroke-width="8" stroke-linejoin="round"/>
+                        <!-- Flowing Mane -->
+                        <path d="M418 230 C310 250, 275 362, 330 425 C288 470, 305 562, 388 580 L438 475 Z" fill="#ffffff" stroke="#000000" stroke-width="10" stroke-linejoin="round"/>
+                        <path d="M330 318 Q380 330 406 312" fill="none" stroke="#000000" stroke-width="8" stroke-linecap="round"/>
+                        <path d="M325 425 Q375 432 406 406" fill="none" stroke="#000000" stroke-width="8" stroke-linecap="round"/>
+                        <!-- Neck -->
+                        <path d="M406 350 L380 665 L608 665 L568 430 Z" fill="#ffffff" stroke="#000000" stroke-width="10" stroke-linejoin="round"/>
+                        <!-- Magic Horn -->
+                        <polygon points="518,205 582,68 582,225" fill="#ffffff" stroke="#000000" stroke-width="10" stroke-linejoin="round"/>
+                        <line x1="540" y1="162" x2="582" y2="178" stroke="#000000" stroke-width="7"/>
+                        <line x1="558" y1="118" x2="582" y2="132" stroke="#000000" stroke-width="7"/>
+                        <!-- Ear -->
+                        <path d="M456 218 L438 130 L506 194 Z" fill="#ffffff" stroke="#000000" stroke-width="10" stroke-linejoin="round"/>
+                        <!-- Head & Snout -->
+                        <path d="M412 275 C412 194, 550 180, 606 256 C656 268, 706 306, 694 368 C680 425, 606 438, 556 418 C500 444, 412 400, 412 275 Z" fill="#ffffff" stroke="#000000" stroke-width="10" stroke-linejoin="round"/>
+                        <path d="M606 280 C582 318, 582 380, 610 418" fill="none" stroke="#000000" stroke-width="8" stroke-linecap="round"/>
+                        <!-- Eye -->
+                        <circle cx="518" cy="294" r="28" fill="#ffffff" stroke="#000000" stroke-width="8"/>
+                        <circle cx="526" cy="286" r="10" fill="#000000"/>
+                        <!-- Nostril & Smile -->
+                        <circle cx="656" cy="328" r="8" fill="#000000"/>
+                        <path d="M632 378 Q656 394 678 368" fill="none" stroke="#000000" stroke-width="8" stroke-linecap="round"/>
+                        <!-- Forelock -->
+                        <path d="M500 194 C475 230, 512 256, 556 238 C544 206, 525 194, 500 194 Z" fill="#ffffff" stroke="#000000" stroke-width="8"/>
+                    </svg>
+                `)
+            },
+            {
+                title: "Yummy Cupcake",
+                url: "data:image/svg+xml;utf8," + encodeURIComponent(`
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 750" width="1000" height="750">
+                        <rect width="1000" height="750" fill="#ffffff"/>
+                        <!-- Cupcake Wrapper -->
+                        <polygon points="330,430 670,430 620,660 380,660" fill="#ffffff" stroke="#000000" stroke-width="10" stroke-linejoin="round"/>
+                        <!-- Wrapper Lines -->
+                        <line x1="400" y1="430" x2="428" y2="660" stroke="#000000" stroke-width="8"/>
+                        <line x1="466" y1="430" x2="476" y2="660" stroke="#000000" stroke-width="8"/>
+                        <line x1="534" y1="430" x2="524" y2="660" stroke="#000000" stroke-width="8"/>
+                        <line x1="600" y1="430" x2="572" y2="660" stroke="#000000" stroke-width="8"/>
+                        <!-- Bottom Frosting Layer -->
+                        <path d="M312 430 C275 430, 268 350, 344 344 L656 344 C732 350, 725 430, 688 430 Z" fill="#ffffff" stroke="#000000" stroke-width="10" stroke-linejoin="round"/>
+                        <!-- Middle Frosting Layer -->
+                        <path d="M350 344 C312 344, 318 268, 394 262 L606 262 C682 268, 688 344, 650 344 Z" fill="#ffffff" stroke="#000000" stroke-width="10" stroke-linejoin="round"/>
+                        <!-- Top Frosting Swirl -->
+                        <path d="M394 262 C362 256, 394 180, 500 175 C606 180, 638 256, 606 262 Z" fill="#ffffff" stroke="#000000" stroke-width="10" stroke-linejoin="round"/>
+                        <!-- Cherry on Top -->
+                        <path d="M500 118 Q532 68 570 80" fill="none" stroke="#000000" stroke-width="9" stroke-linecap="round"/>
+                        <circle cx="500" cy="148" r="40" fill="#ffffff" stroke="#000000" stroke-width="10"/>
+                        <!-- Sprinkles -->
+                        <rect x="375" y="372" width="28" height="12" rx="6" transform="rotate(-20 375 372)" fill="#ffffff" stroke="#000000" stroke-width="5"/>
+                        <rect x="488" y="378" width="28" height="12" rx="6" transform="rotate(15 488 378)" fill="#ffffff" stroke="#000000" stroke-width="5"/>
+                        <rect x="594" y="368" width="28" height="12" rx="6" transform="rotate(-25 594 368)" fill="#ffffff" stroke="#000000" stroke-width="5"/>
+                        <rect x="425" y="290" width="28" height="12" rx="6" transform="rotate(20 425 290)" fill="#ffffff" stroke="#000000" stroke-width="5"/>
+                        <rect x="550" y="294" width="28" height="12" rx="6" transform="rotate(-15 550 294)" fill="#ffffff" stroke="#000000" stroke-width="5"/>
+                    </svg>
+                `)
+            },
+            {
+                title: "Happy Dinosaur",
+                url: "data:image/svg+xml;utf8," + encodeURIComponent(`
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 750" width="1000" height="750">
+                        <rect width="1000" height="750" fill="#ffffff"/>
+                        <!-- Back Spikes -->
+                        <polygon points="430,312 400,262 462,280" fill="#ffffff" stroke="#000000" stroke-width="9" stroke-linejoin="round"/>
+                        <polygon points="375,368 330,330 400,330" fill="#ffffff" stroke="#000000" stroke-width="9" stroke-linejoin="round"/>
+                        <polygon points="344,444 294,425 356,406" fill="#ffffff" stroke="#000000" stroke-width="9" stroke-linejoin="round"/>
+                        <polygon points="325,518 268,512 330,480" fill="#ffffff" stroke="#000000" stroke-width="9" stroke-linejoin="round"/>
+                        <!-- Body, Tail & Head -->
+                        <path d="M230 568 C294 568, 330 506, 356 418 C394 306, 480 268, 518 200 C518 130, 606 106, 668 150 C718 188, 706 256, 644 268 C606 275, 594 306, 606 368 C644 444, 644 544, 594 580 L594 660 L530 660 L530 594 L456 594 L456 660 L394 660 L394 594 C318 606, 256 600, 230 568 Z" fill="#ffffff" stroke="#000000" stroke-width="10" stroke-linejoin="round"/>
+                        <!-- Belly -->
+                        <path d="M580 330 C618 394, 618 506, 575 556 L525 556 C556 494, 556 394, 544 330 Z" fill="#ffffff" stroke="#000000" stroke-width="8"/>
+                        <!-- Little Arm -->
+                        <path d="M556 368 C606 368, 630 394, 612 412 C594 425, 568 406, 550 400" fill="#ffffff" stroke="#000000" stroke-width="9" stroke-linecap="round"/>
+                        <!-- Spots -->
+                        <circle cx="430" cy="430" r="24" fill="#ffffff" stroke="#000000" stroke-width="8"/>
+                        <circle cx="480" cy="494" r="28" fill="#ffffff" stroke="#000000" stroke-width="8"/>
+                        <circle cx="400" cy="518" r="20" fill="#ffffff" stroke="#000000" stroke-width="8"/>
+                        <!-- Eye & Happy Smile -->
+                        <circle cx="606" cy="185" r="24" fill="#ffffff" stroke="#000000" stroke-width="8"/>
+                        <circle cx="612" cy="180" r="9" fill="#000000"/>
+                        <path d="M630 228 Q660 244 685 218" fill="none" stroke="#000000" stroke-width="8" stroke-linecap="round"/>
+                    </svg>
+                `)
+            },
+            {
+                title: "Sunny Flower",
+                url: "data:image/svg+xml;utf8," + encodeURIComponent(`
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 750" width="1000" height="750">
+                        <rect width="1000" height="750" fill="#ffffff"/>
+                        <!-- Stem -->
+                        <rect x="485" y="362" width="30" height="220" fill="#ffffff" stroke="#000000" stroke-width="10"/>
+                        <!-- Leaves -->
+                        <path d="M485 475 C394 438, 344 480, 368 530 C394 568, 456 538, 485 506 Z" fill="#ffffff" stroke="#000000" stroke-width="10" stroke-linejoin="round"/>
+                        <path d="M515 456 C606 418, 656 462, 632 512 C606 550, 544 518, 515 488 Z" fill="#ffffff" stroke="#000000" stroke-width="10" stroke-linejoin="round"/>
+                        <!-- Flower Pot -->
+                        <polygon points="380,568 620,568 588,695 412,695" fill="#ffffff" stroke="#000000" stroke-width="10" stroke-linejoin="round"/>
+                        <rect x="362" y="544" width="276" height="35" rx="12" fill="#ffffff" stroke="#000000" stroke-width="10"/>
+                        <!-- Petals -->
+                        <circle cx="500" cy="144" r="65" fill="#ffffff" stroke="#000000" stroke-width="10"/>
+                        <circle cx="618" cy="200" r="65" fill="#ffffff" stroke="#000000" stroke-width="10"/>
+                        <circle cx="630" cy="325" r="65" fill="#ffffff" stroke="#000000" stroke-width="10"/>
+                        <circle cx="500" cy="380" r="65" fill="#ffffff" stroke="#000000" stroke-width="10"/>
+                        <circle cx="370" cy="325" r="65" fill="#ffffff" stroke="#000000" stroke-width="10"/>
+                        <circle cx="382" cy="200" r="65" fill="#ffffff" stroke="#000000" stroke-width="10"/>
+                        <!-- Smiling Center -->
+                        <circle cx="500" cy="262" r="98" fill="#ffffff" stroke="#000000" stroke-width="10"/>
+                        <circle cx="468" cy="244" r="14" fill="#000000"/>
+                        <circle cx="532" cy="244" r="14" fill="#000000"/>
+                        <path d="M462 285 Q500 322 538 285" fill="none" stroke="#000000" stroke-width="9" stroke-linecap="round"/>
+                    </svg>
+                `)
+            }
+        ];
+
+        /**
+         * ============================================================================
+         *  20 KID-FRIENDLY COLOR SWATCHES
+         * ============================================================================
+         */
+        const paletteColors = [
+            { name: "Cherry Red", hex: "#ef4444" },
+            { name: "Coral Orange", hex: "#f97316" },
+            { name: "Peach", hex: "#fdba74" },
+            { name: "Sunshine Yellow", hex: "#facc15" },
+            { name: "Lemon Cream", hex: "#fef08a" },
+            { name: "Lime Green", hex: "#84cc16" },
+            { name: "Grass Green", hex: "#22c55e" },
+            { name: "Forest Green", hex: "#15803d" },
+            { name: "Mint Aqua", hex: "#2dd4bf" },
+            { name: "Sky Blue", hex: "#38bdf8" },
+            { name: "Ocean Blue", hex: "#2563eb" },
+            { name: "Navy Blue", hex: "#1e3a8a" },
+            { name: "Lavender", hex: "#c084fc" },
+            { name: "Royal Purple", hex: "#9333ea" },
+            { name: "Bubblegum Pink", hex: "#f472b6" },
+            { name: "Hot Magenta", hex: "#ec4899" },
+            { name: "Golden Tan", hex: "#d97706" },
+            { name: "Chocolate Brown", hex: "#78350f" },
+            { name: "Pure White", hex: "#ffffff" },
+            { name: "Charcoal Black", hex: "#1e293b" }
+        ];
+
+        // Fixed 1000 x 750 logical resolution for both layers
+        const CANVAS_W = 1000;
+        const CANVAS_H = 750;
+
+        // Clean, simple application state
+        let currentPageIndex = 0;
+        let isBlankPage = false;
+        let protectLines = true;
+        let penOnly = false;
+        let activeTool = 'bucket'; // 'bucket' | 'brush' | 'pencil' | 'eraser' | 'move'
+        let activeColor = '#ef4444';
+        let tipSize = 16;
+
+        let isDrawing = false;
+        let lastX = 0;
+        let lastY = 0;
+
+        let zoom = 1;
+        let panX = 0;
+        let panY = 0;
+        let isPanning = false;
+        let panStartX = 0;
+        let panStartY = 0;
+        let spaceDown = false;
+
+        let isCorsFallback = false;
+        let undoStack = [];
+        const MAX_UNDO = 20;
+
+        // DOM References
+        const canvasStage = document.getElementById('canvasStage');
+        const paperViewport = document.getElementById('paperViewport');
+        const paintCanvas = document.getElementById('paintCanvas');
+        const paintCtx = paintCanvas.getContext('2d', { willReadFrequently: true });
+        const outlineCanvas = document.getElementById('outlineCanvas');
+        const outlineCtx = outlineCanvas.getContext('2d', { willReadFrequently: true });
+        const corsFallbackImg = document.getElementById('corsFallbackImg');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+        const currentPicTitle = document.getElementById('currentPicTitle');
+        const undoBtn = document.getElementById('undoBtn');
+
+        /**
+         * Initialize App on DOM Ready
+         */
+        function init() {
+            buildColorPalette();
+            buildGalleryModal();
+            attachEventListeners();
+            updateProtectLinesUI();
+            updatePenOnlyUI();
+            loadColoringPage(0);
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', init);
+        } else {
+            init();
+        }
+
+        /**
+         * Build 20-color bottom palette bar
+         */
+        function buildColorPalette() {
+            const container = document.getElementById('colorPalette');
+            container.innerHTML = '';
+
+            paletteColors.forEach((swatch, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.title = swatch.name;
+                btn.className = `swatch-btn w-7 h-7 sm:w-8 sm:h-8 rounded-full shrink-0 border-2 ${
+                    swatch.hex === '#ffffff' ? 'border-slate-300' : 'border-white'
+                } shadow-sm ${idx === 0 ? 'swatch-active' : ''}`;
+                btn.style.backgroundColor = swatch.hex;
+
+                btn.addEventListener('click', () => {
+                    selectColor(swatch.hex, btn);
+                });
+
+                container.appendChild(btn);
+            });
+        }
+
+        function selectColor(hex, activeBtn = null) {
+            activeColor = hex;
+            document.querySelectorAll('.swatch-btn').forEach(b => b.classList.remove('swatch-active'));
+            if (activeBtn) {
+                activeBtn.classList.add('swatch-active');
+            }
+            if (activeTool === 'eraser' || activeTool === 'move') {
+                setTool(isBlankPage ? 'pencil' : (isCorsFallback ? 'brush' : 'bucket'));
+            }
+        }
+
+        /**
+         * Build Choose Picture Modal Grid (Blank Page + coloringPages array)
+         */
+        function buildGalleryModal() {
+            const grid = document.getElementById('galleryGrid');
+            grid.innerHTML = '';
+
+            // 1. Blank Page card
+            const blankCard = document.createElement('button');
+            blankCard.type = 'button';
+            blankCard.className = 'group bg-gradient-to-b from-violet-50 to-white rounded-2xl p-3 border-2 border-violet-300 hover:border-violet-500 shadow-sm hover:shadow-lg transition-all flex flex-col items-center text-center';
+            blankCard.innerHTML = `
+                <div class="w-full aspect-[4/3] bg-white rounded-xl border-2 border-dashed border-violet-300 mb-2 flex flex-col items-center justify-center text-violet-500 group-hover:scale-105 transition-transform">
+                    <i class="fa-solid fa-wand-magic-sparkles text-3xl mb-1"></i>
+                    <span class="text-xs font-semibold text-violet-400">Free Draw & Write</span>
+                </div>
+                <span class="font-bold text-violet-800 text-sm">Blank Page</span>
+            `;
+            blankCard.addEventListener('click', () => {
+                openBlankPage();
+                closeGallery();
+            });
+            grid.appendChild(blankCard);
+
+            // 2. Coloring Pages from user array
+            coloringPages.forEach((page, index) => {
+                const card = document.createElement('button');
+                card.type = 'button';
+                card.className = 'group bg-white rounded-2xl p-3 border-2 border-sky-200 hover:border-amber-400 shadow-sm hover:shadow-lg transition-all flex flex-col items-center text-center';
+                card.innerHTML = `
+                    <div class="w-full aspect-[4/3] bg-white rounded-xl overflow-hidden border border-slate-100 mb-2 flex items-center justify-center p-2">
+                        <img src="${page.url}" alt="${page.title}" class="max-w-full max-h-full object-contain group-hover:scale-105 transition-transform" onerror="this.src='https://placehold.co/400x300/f8fafc/64748b?text=Image+Not+Found'">
+                    </div>
+                    <span class="font-bold text-slate-700 group-hover:text-orange-600 text-sm line-clamp-1">${page.title}</span>
+                `;
+                card.addEventListener('click', () => {
+                    loadColoringPage(index);
+                    closeGallery();
+                });
+                grid.appendChild(card);
+            });
+        }
+
+        function openGallery() {
+            document.getElementById('galleryModal').classList.remove('hidden');
+        }
+
+        function closeGallery() {
+            document.getElementById('galleryModal').classList.add('hidden');
+        }
+
+        /**
+         * Blank Page Mode: Clears to white paper and selects fine Pencil
+         */
+        function openBlankPage() {
+            currentPageIndex = -1;
+            isBlankPage = true;
+            isCorsFallback = false;
+            undoStack = [];
+            updateUndoUI();
+            resetZoom();
+
+            currentPicTitle.textContent = 'Blank Drawing Page';
+            document.getElementById('corsBanner').classList.add('hidden');
+            corsFallbackImg.classList.add('hidden');
+            outlineCanvas.classList.remove('hidden');
+
+            paintCtx.fillStyle = '#ffffff';
+            paintCtx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+            outlineCtx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+
+            setTool('pencil');
+            setTipSize(2);
+            pushUndoSnapshot();
+            showToast('Blank Page ready! Use Pencil or Brush to draw.');
+        }
+
+        /**
+         * Load Coloring Page from array with CORS fallback
+         */
+        function loadColoringPage(index) {
+            const page = coloringPages[index];
+            if (!page) return;
+
+            currentPageIndex = index;
+            isBlankPage = false;
+            isCorsFallback = false;
+            undoStack = [];
+            updateUndoUI();
+            resetZoom();
+
+            currentPicTitle.textContent = page.title;
+            document.getElementById('corsBanner').classList.add('hidden');
+            corsFallbackImg.classList.add('hidden');
+            outlineCanvas.classList.remove('hidden');
+            loadingOverlay.classList.remove('hidden');
+
+            // Reset paintCanvas to clean white
+            paintCtx.fillStyle = '#ffffff';
+            paintCtx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+            outlineCtx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+
+            const isDataUrl = page.url.startsWith('data:');
+            const img = new Image();
+            if (!isDataUrl) {
+                img.crossOrigin = 'anonymous';
+            }
+
+            img.onload = () => {
+                const natW = img.naturalWidth || img.width || CANVAS_W;
+                const natH = img.naturalHeight || img.height || CANVAS_H;
+                const scale = Math.min(CANVAS_W / natW, CANVAS_H / natH);
+                const drawW = Math.round(natW * scale);
+                const drawH = Math.round(natH * scale);
+                const offsetX = Math.floor((CANVAS_W - drawW) / 2);
+                const offsetY = Math.floor((CANVAS_H - drawH) / 2);
+
+                try {
+                    const tempCanvas = document.createElement('canvas');
+                    tempCanvas.width = CANVAS_W;
+                    tempCanvas.height = CANVAS_H;
+                    const tempCtx = tempCanvas.getContext('2d');
+                    tempCtx.fillStyle = '#ffffff';
+                    tempCtx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+                    tempCtx.drawImage(img, offsetX, offsetY, drawW, drawH);
+
+                    // Extract dark lines onto outlineCanvas and make white pixels transparent
+                    extractBlackOutlines(tempCtx, outlineCtx);
+                    isCorsFallback = false;
+                    updateProtectLinesUI();
+                } catch (err) {
+                    activateCorsFallback(page.url);
+                }
+
+                pushUndoSnapshot();
+                loadingOverlay.classList.add('hidden');
+            };
+
+            img.onerror = () => {
+                if (!isDataUrl && img.crossOrigin === 'anonymous') {
+                    // Third-party server rejected anonymous CORS header: use <img> multiply fallback
+                    activateCorsFallback(page.url);
+                    pushUndoSnapshot();
+                    loadingOverlay.classList.add('hidden');
+                } else {
+                    loadingOverlay.classList.add('hidden');
+                    showToast('Could not load that image URL.');
+                }
+            };
+
+            img.src = page.url;
+        }
+
+        function activateCorsFallback(url) {
+            isCorsFallback = true;
+            outlineCtx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+            outlineCanvas.classList.add('hidden');
+            corsFallbackImg.src = url;
+            corsFallbackImg.classList.remove('hidden');
+            document.getElementById('corsBanner').classList.remove('hidden');
+            if (activeTool === 'bucket') {
+                setTool('brush');
+            }
+        }
+
+        /**
+         * Convert white/light pixels into transparent alpha while keeping black lines crisp
+         */
+        function extractBlackOutlines(srcCtx, destCtx) {
+            const imgData = srcCtx.getImageData(0, 0, CANVAS_W, CANVAS_H);
+            const data = imgData.data;
+
+            for (let i = 0; i < data.length; i += 4) {
+                const r = data[i];
+                const g = data[i + 1];
+                const b = data[i + 2];
+                const brightness = 0.299 * r + 0.587 * g + 0.114 * b;
+
+                if (brightness > 215) {
+                    data[i + 3] = 0; // Transparent interior
+                } else if (brightness < 95) {
+                    data[i] = 15;
+                    data[i + 1] = 23;
+                    data[i + 2] = 42;
+                    data[i + 3] = 255; // Solid dark line
+                } else {
+                    const alpha = Math.round(((215 - brightness) / 120) * 255);
+                    data[i] = 15;
+                    data[i + 1] = 23;
+                    data[i + 2] = 42;
+                    data[i + 3] = Math.min(255, Math.max(0, alpha));
+                }
+            }
+
+            destCtx.putImageData(imgData, 0, 0);
+        }
+
+        /**
+         * Protect Lines Toggle (ON = outlines stay above paint; OFF = outlines hidden/can draw over)
+         */
+        function toggleProtectLines() {
+            protectLines = !protectLines;
+            updateProtectLinesUI();
+            showToast(
+                protectLines
+                    ? 'Protect Lines ON: Outlines stay safe on top!'
+                    : 'Protect Lines OFF: Lines hidden so you can draw freely'
+            );
+        }
+
+        function updateProtectLinesUI() {
+            const btn = document.getElementById('protectLinesBtn');
+            const icon = document.getElementById('protectLinesIcon');
+            const text = document.getElementById('protectLinesText');
+
+            if (protectLines) {
+                btn.classList.remove('bg-slate-100', 'text-slate-600', 'border-slate-300');
+                btn.classList.add('bg-teal-100', 'text-teal-800', 'border-teal-300');
+                icon.className = 'fa-solid fa-shield-halved text-teal-600';
+                text.textContent = 'Protect Lines: ON';
+
+                if (isCorsFallback) {
+                    corsFallbackImg.classList.remove('hidden');
+                } else {
+                    outlineCanvas.classList.remove('hidden');
+                }
+            } else {
+                btn.classList.remove('bg-teal-100', 'text-teal-800', 'border-teal-300');
+                btn.classList.add('bg-slate-100', 'text-slate-600', 'border-slate-300');
+                icon.className = 'fa-solid fa-shield text-slate-400';
+                text.textContent = 'Protect Lines: OFF';
+
+                outlineCanvas.classList.add('hidden');
+                corsFallbackImg.classList.add('hidden');
+            }
+        }
+
+        /**
+         * Pen Only (Palm Rejection) Toggle
+         */
+        function togglePenOnly() {
+            penOnly = !penOnly;
+            updatePenOnlyUI();
+            showToast(
+                penOnly
+                    ? 'Pen Only ON: Hand touches ignored while drawing with stylus!'
+                    : 'Pen Only OFF: Finger touch and stylus both draw'
+            );
+        }
+
+        function updatePenOnlyUI() {
+            const btn = document.getElementById('penOnlyBtn');
+            const icon = document.getElementById('penOnlyIcon');
+            const text = document.getElementById('penOnlyText');
+            const pill = document.getElementById('penOnlyPill');
+
+            if (penOnly) {
+                btn.classList.remove('bg-slate-100', 'hover:bg-slate-200', 'text-slate-700', 'border-slate-300');
+                btn.classList.add('bg-purple-600', 'hover:bg-purple-700', 'text-white', 'border-purple-800');
+                icon.className = 'fa-solid fa-pen-nib text-white';
+                text.textContent = 'Pen Only: ON';
+                pill.classList.remove('hidden');
+            } else {
+                btn.classList.remove('bg-purple-600', 'hover:bg-purple-700', 'text-white', 'border-purple-800');
+                btn.classList.add('bg-slate-100', 'hover:bg-slate-200', 'text-slate-700', 'border-slate-300');
+                icon.className = 'fa-solid fa-pen-nib text-slate-500';
+                text.textContent = 'Pen Only: OFF';
+                pill.classList.add('hidden');
+            }
+        }
+
+        /**
+         * Tool & Tip Size Switching
+         */
+        function setTool(toolName) {
+            if (toolName === 'bucket' && isCorsFallback) {
+                showToast('Use Brush or Pencil for this external image!');
+                return;
+            }
+
+            activeTool = toolName;
+            ['bucket', 'brush', 'pencil', 'eraser', 'move'].forEach(name => {
+                const el = document.getElementById(`tool-${name}`);
+                if (name === toolName) {
+                    el.classList.add('tool-active');
+                } else {
+                    el.classList.remove('tool-active');
+                }
+            });
+
+            paperViewport.style.cursor = toolName === 'move' ? 'grab' : 'crosshair';
+
+            if (toolName === 'pencil' && tipSize > 6) {
+                setTipSize(2);
+            } else if (toolName === 'brush' && tipSize < 6) {
+                setTipSize(16);
+            }
+        }
+
+        function setTipSize(size) {
+            tipSize = size;
+            document.querySelectorAll('.size-btn').forEach(btn => {
+                if (Number(btn.dataset.size) === size) {
+                    btn.classList.remove('bg-slate-100', 'border-transparent');
+                    btn.classList.add('bg-sky-100', 'border-sky-500');
+                } else {
+                    btn.classList.remove('bg-sky-100', 'border-sky-500');
+                    btn.classList.add('bg-slate-100', 'border-transparent');
+                }
+            });
+        }
+
+        /**
+         * ============================================================================
+         *  ZOOM & PAN CONTROLS (50% to 400%, smooth CSS transform)
+         * ============================================================================
+         */
+        function applyTransform() {
+            if (zoom <= 1) {
+                panX = 0;
+                panY = 0;
+            }
+            paperViewport.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+            document.getElementById('zoomLabel').textContent = `${Math.round(zoom * 100)}%`;
+        }
+
+        function changeZoom(delta) {
+            zoom = Math.min(4, Math.max(0.5, Number((zoom + delta).toFixed(2))));
+            applyTransform();
+        }
+
+        function resetZoom() {
+            zoom = 1;
+            panX = 0;
+            panY = 0;
+            applyTransform();
+        }
+
+        /**
+         * ============================================================================
+         *  CLEAN, BUG-FREE POINTER HANDLING ON #paperViewport
+         * ============================================================================
+         */
+        function getCanvasCoords(e) {
+            const rect = paperViewport.getBoundingClientRect();
+            const x = Math.floor(((e.clientX - rect.left) / rect.width) * CANVAS_W);
+            const y = Math.floor(((e.clientY - rect.top) / rect.height) * CANVAS_H);
+            return {
+                x: Math.max(0, Math.min(CANVAS_W - 1, x)),
+                y: Math.max(0, Math.min(CANVAS_H - 1, y))
+            };
+        }
+
+        function onPointerDown(e) {
+            // Palm Rejection: Immediately ignore finger/hand touches when Pen Only is enabled
+            if (penOnly && e.pointerType === 'touch') return;
+
+            // Pan / Move mode (Move tool, middle mouse button, or Spacebar held)
+            if (activeTool === 'move' || e.button === 1 || spaceDown) {
+                isPanning = true;
+                panStartX = e.clientX - panX;
+                panStartY = e.clientY - panY;
+                paperViewport.style.cursor = 'grabbing';
+                paperViewport.setPointerCapture(e.pointerId);
+                return;
+            }
+
+            // Only primary button draws
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+
+            const { x, y } = getCanvasCoords(e);
+
+            if (activeTool === 'bucket') {
+                floodFill(x, y, activeColor);
+                pushUndoSnapshot();
+            } else {
+                isDrawing = true;
+                lastX = x;
+                lastY = y;
+                paperViewport.setPointerCapture(e.pointerId);
+                drawLine(x, y, x, y);
+            }
+        }
+
+        function onPointerMove(e) {
+            if (penOnly && e.pointerType === 'touch') return;
+
+            if (isPanning) {
+                panX = e.clientX - panStartX;
+                panY = e.clientY - panStartY;
+                applyTransform();
+                return;
+            }
+
+            if (!isDrawing) return;
+
+            const { x, y } = getCanvasCoords(e);
+            drawLine(lastX, lastY, x, y);
+            lastX = x;
+            lastY = y;
+        }
+
+        function onPointerUp(e) {
+            if (isPanning) {
+                isPanning = false;
+                paperViewport.style.cursor = activeTool === 'move' ? 'grab' : 'crosshair';
+            }
+
+            if (isDrawing) {
+                isDrawing = false;
+                pushUndoSnapshot();
+            }
+        }
+
+        /**
+         * Draw smooth round strokes onto #paintCanvas
+         */
+        function drawLine(x1, y1, x2, y2) {
+            paintCtx.save();
+            paintCtx.lineCap = 'round';
+            paintCtx.lineJoin = 'round';
+            paintCtx.lineWidth = tipSize;
+            paintCtx.strokeStyle = activeTool === 'eraser' ? '#ffffff' : activeColor;
+
+            paintCtx.beginPath();
+            paintCtx.moveTo(x1, y1);
+            paintCtx.lineTo(x2, y2);
+            paintCtx.stroke();
+            paintCtx.restore();
+        }
+
+        /**
+         * ============================================================================
+         *  FAST SCANLINE FLOOD FILL (Checks both #outlineCanvas & #paintCanvas)
+         * ============================================================================
+         */
+        function floodFill(startX, startY, fillHex) {
+            if (isCorsFallback) return;
+
+            const paintImg = paintCtx.getImageData(0, 0, CANVAS_W, CANVAS_H);
+            const outlineImg = outlineCtx.getImageData(0, 0, CANVAS_W, CANVAS_H);
+            const pData = paintImg.data;
+            const oData = outlineImg.data;
+
+            const fillRgb = hexToRgb(fillHex);
+            const startIdx = (startY * CANVAS_W + startX) * 4;
+
+            // Do not fill if user tapped directly on a black outline
+            if (protectLines && oData[startIdx + 3] > 120) return;
+
+            const targetR = pData[startIdx];
+            const targetG = pData[startIdx + 1];
+            const targetB = pData[startIdx + 2];
+
+            // Skip if area is already the selected color
+            if (
+                Math.abs(targetR - fillRgb.r) <= 4 &&
+                Math.abs(targetG - fillRgb.g) <= 4 &&
+                Math.abs(targetB - fillRgb.b) <= 4
+            ) {
+                return;
+            }
+
+            const tolerance = 38;
+            const totalPixels = CANVAS_W * CANVAS_H;
+            const visited = new Uint8Array(totalPixels);
+            const stackX = new Int32Array(totalPixels);
+            const stackY = new Int32Array(totalPixels);
+            let top = 0;
+
+            stackX[top] = startX;
+            stackY[top] = startY;
+            top++;
+
+            function matchesTarget(pixelIdx) {
+                const pos = pixelIdx * 4;
+                if (protectLines && oData[pos + 3] > 110) return false;
+
+                return (
+                    Math.abs(pData[pos] - targetR) <= tolerance &&
+                    Math.abs(pData[pos + 1] - targetG) <= tolerance &&
+                    Math.abs(pData[pos + 2] - targetB) <= tolerance
+                );
+            }
+
+            while (top > 0) {
+                top--;
+                const x = stackX[top];
+                const y = stackY[top];
+
+                let curX = x;
+                let idx = y * CANVAS_W + curX;
+
+                while (curX >= 0 && !visited[idx] && matchesTarget(idx)) {
+                    curX--;
+                    idx--;
+                }
+                curX++;
+                idx++;
+
+                let spanUp = false;
+                let spanDown = false;
+
+                while (curX < CANVAS_W && !visited[idx] && matchesTarget(idx)) {
+                    visited[idx] = 1;
+                    const pos = idx * 4;
+                    pData[pos] = fillRgb.r;
+                    pData[pos + 1] = fillRgb.g;
+                    pData[pos + 2] = fillRgb.b;
+                    pData[pos + 3] = 255;
+
+                    if (y > 0) {
+                        const upIdx = idx - CANVAS_W;
+                        if (!spanUp && !visited[upIdx] && matchesTarget(upIdx)) {
+                            stackX[top] = curX;
+                            stackY[top] = y - 1;
+                            top++;
+                            spanUp = true;
+                        } else if (spanUp && (visited[upIdx] || !matchesTarget(upIdx))) {
+                            spanUp = false;
+                        }
+                    }
+
+                    if (y < CANVAS_H - 1) {
+                        const downIdx = idx + CANVAS_W;
+                        if (!spanDown && !visited[downIdx] && matchesTarget(downIdx)) {
+                            stackX[top] = curX;
+                            stackY[top] = y + 1;
+                            top++;
+                            spanDown = true;
+                        } else if (spanDown && (visited[downIdx] || !matchesTarget(downIdx))) {
+                            spanDown = false;
+                        }
+                    }
+
+                    curX++;
+                    idx++;
+                }
+            }
+
+            paintCtx.putImageData(paintImg, 0, 0);
+        }
+
+        function hexToRgb(hex) {
+            const clean = hex.replace('#', '');
+            const num = parseInt(clean, 16);
+            return {
+                r: (num >> 16) & 255,
+                g: (num >> 8) & 255,
+                b: num & 255
+            };
+        }
+
+        /**
+         * Undo History
+         */
+        function pushUndoSnapshot() {
+            try {
+                const snap = paintCtx.getImageData(0, 0, CANVAS_W, CANVAS_H);
+                undoStack.push(snap);
+                if (undoStack.length > MAX_UNDO) {
+                    undoStack.shift();
+                }
+                updateUndoUI();
+            } catch (_) {}
+        }
+
+        function undoLast() {
+            if (undoStack.length <= 1) return;
+            undoStack.pop();
+            paintCtx.putImageData(undoStack[undoStack.length - 1], 0, 0);
+            updateUndoUI();
+        }
+
+        function updateUndoUI() {
+            undoBtn.disabled = undoStack.length <= 1;
+        }
+
+        /**
+         * Save PNG (Composites white background + paint layer + outline layer)
+         */
+        function saveArtworkPNG() {
+            try {
+                const exportCanvas = document.createElement('canvas');
+                exportCanvas.width = CANVAS_W;
+                exportCanvas.height = CANVAS_H;
+                const ctx = exportCanvas.getContext('2d');
+
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+                ctx.drawImage(paintCanvas, 0, 0);
+
+                if (protectLines && !isCorsFallback) {
+                    ctx.drawImage(outlineCanvas, 0, 0);
+                }
+
+                const title = isBlankPage
+                    ? 'my-drawing'
+                    : (coloringPages[currentPageIndex]?.title || 'coloring-page');
+                const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+                const link = document.createElement('a');
+                link.download = `${slug}.png`;
+                link.href = exportCanvas.toDataURL('image/png');
+                link.click();
+                showToast('Saved PNG picture!');
+            } catch (err) {
+                showToast('Unable to export external web image due to browser security.');
+            }
+        }
+
+        /**
+         * Fullscreen Toggle (with CSS fullscreen fallback)
+         */
+        function toggleFullscreen() {
+            const isNative = document.fullscreenElement || document.webkitFullscreenElement;
+            const isCss = document.body.classList.contains('css-fullscreen');
+
+            if (!isNative && !isCss) {
+                const el = document.documentElement;
+                const req = el.requestFullscreen || el.webkitRequestFullscreen;
+                if (req) {
+                    req.call(el).catch(() => {
+                        document.body.classList.add('css-fullscreen');
+                        updateFullscreenUI();
+                    });
+                } else {
+                    document.body.classList.add('css-fullscreen');
+                    updateFullscreenUI();
+                }
+            } else {
+                if (isNative) {
+                    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+                    if (exit) exit.call(document).catch(() => {});
+                }
+                document.body.classList.remove('css-fullscreen');
+                updateFullscreenUI();
+            }
+        }
+
+        function updateFullscreenUI() {
+            const active = Boolean(
+                document.fullscreenElement ||
+                document.webkitFullscreenElement ||
+                document.body.classList.contains('css-fullscreen')
+            );
+            document.getElementById('fullscreenIcon').className = active ? 'fa-solid fa-compress' : 'fa-solid fa-expand';
+            document.getElementById('fullscreenText').textContent = active ? 'Exit Fullscreen' : 'Fullscreen';
+        }
+
+        /**
+         * Toast Helper
+         */
+        let toastTimer = null;
+        function showToast(message) {
+            const el = document.getElementById('toast');
+            document.getElementById('toastText').textContent = message;
+            el.classList.remove('opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.add('opacity-0'), 2500);
+        }
+
+        /**
+         * Attach Event Listeners
+         */
+        function attachEventListeners() {
+            // Pointer events directly on #paperViewport
+            paperViewport.addEventListener('pointerdown', onPointerDown);
+            paperViewport.addEventListener('pointermove', onPointerMove);
+            paperViewport.addEventListener('pointerup', onPointerUp);
+            paperViewport.addEventListener('pointercancel', onPointerUp);
+
+            // Mouse wheel zoom
+            canvasStage.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                changeZoom(e.deltaY < 0 ? 0.25 : -0.25);
+            }, { passive: false });
+
+            // Spacebar hold for quick panning
+            window.addEventListener('keydown', (e) => {
+                if (e.code === 'Space' && !spaceDown && document.activeElement.tagName !== 'INPUT') {
+                    spaceDown = true;
+                    paperViewport.style.cursor = 'grab';
+                }
+            });
+            window.addEventListener('keyup', (e) => {
+                if (e.code === 'Space') {
+                    spaceDown = false;
+                    paperViewport.style.cursor = activeTool === 'move' ? 'grab' : 'crosshair';
+                }
+            });
+
+            // Zoom buttons
+            document.getElementById('zoomInBtn').addEventListener('click', () => changeZoom(0.25));
+            document.getElementById('zoomOutBtn').addEventListener('click', () => changeZoom(-0.25));
+            document.getElementById('zoomResetBtn').addEventListener('click', resetZoom);
+
+            // Left Toolbar Tools
+            document.getElementById('tool-bucket').addEventListener('click', () => setTool('bucket'));
+            document.getElementById('tool-brush').addEventListener('click', () => setTool('brush'));
+            document.getElementById('tool-pencil').addEventListener('click', () => setTool('pencil'));
+            document.getElementById('tool-eraser').addEventListener('click', () => setTool('eraser'));
+            document.getElementById('tool-move').addEventListener('click', () => setTool('move'));
+
+            // Tip Sizes
+            document.querySelectorAll('.size-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const size = Number(btn.dataset.size);
+                    setTipSize(size);
+                    if (activeTool === 'bucket' || activeTool === 'move') {
+                        setTool(size <= 2 ? 'pencil' : 'brush');
+                    }
+                });
+            });
+
+            // Custom Color Input
+            document.getElementById('customColorInput').addEventListener('input', (e) => {
+                selectColor(e.target.value, null);
+            });
+
+            // Header Buttons
+            document.getElementById('choosePicBtn').addEventListener('click', openGallery);
+            document.getElementById('blankPageBtn').addEventListener('click', openBlankPage);
+            document.getElementById('protectLinesBtn').addEventListener('click', toggleProtectLines);
+            document.getElementById('penOnlyBtn').addEventListener('click', togglePenOnly);
+            document.getElementById('undoBtn').addEventListener('click', undoLast);
+            document.getElementById('saveBtn').addEventListener('click', saveArtworkPNG);
+            document.getElementById('fullscreenBtn').addEventListener('click', toggleFullscreen);
+
+            // Clear Modal
+            document.getElementById('clearBtn').addEventListener('click', () => {
+                document.getElementById('clearModal').classList.remove('hidden');
+            });
+            document.getElementById('clearCancelBtn').addEventListener('click', () => {
+                document.getElementById('clearModal').classList.add('hidden');
+            });
+            document.getElementById('clearConfirmBtn').addEventListener('click', () => {
+                document.getElementById('clearModal').classList.add('hidden');
+                if (isBlankPage) {
+                    openBlankPage();
+                } else {
+                    loadColoringPage(currentPageIndex);
+                }
+            });
+
+            // Gallery Modal Close
+            document.getElementById('closeGalleryBtn').addEventListener('click', closeGallery);
+            document.getElementById('galleryModal').addEventListener('click', (e) => {
+                if (e.target.id === 'galleryModal') closeGallery();
+            });
+
+            // Fullscreen sync
+            document.addEventListener('fullscreenchange', updateFullscreenUI);
+            document.addEventListener('webkitfullscreenchange', updateFullscreenUI);
+        }
+    </script>
+</body>
+</html>
