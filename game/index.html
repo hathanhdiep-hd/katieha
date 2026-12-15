@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Katie Home</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Fredoka & Quicksand for friendly, magical typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['Fredoka', 'sans-serif'],
+            sans: ['Quicksand', 'sans-serif'],
+          },
+          colors: {
+            ice: {
+              50: '#f0f9ff',
+              100: '#e0f2fe',
+              200: '#bae6fd',
+              300: '#7dd3fc',
+              400: '#38bdf8',
+              500: '#0ea5e9',
+              600: '#0284c7',
+              700: '#0369a1',
+              800: '#075985',
+              900: '#0c4a6e',
+            },
+            frost: {
+              purple: '#a855f7',
+              lavender: '#e9d5ff',
+              pink: '#f472b6',
+              teal: '#2dd4bf',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Custom Magical Ice Palace Styling */
+    body {
+      background: linear-gradient(135deg, #0c2442 0%, #17467a 35%, #2b6cb0 70%, #4c51bf 100%);
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+      user-select: none;
+    }
+
+    /* Subtle Dark/Icy Overlay when a Custom Background Image is used */
+    .custom-bg-overlay {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(12, 36, 66, 0.45) 0%, rgba(12, 36, 66, 0.65) 100%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Animated Aurora Borealis Background Effect */
+    .aurora {
+      position: fixed;
+      top: -50%;
+      left: -50%;
+      width: 200%;
+      height: 200%;
+      background: 
+        radial-gradient(circle at 20% 30%, rgba(125, 211, 252, 0.25) 0%, transparent 45%),
+        radial-gradient(circle at 80% 20%, rgba(192, 132, 252, 0.25) 0%, transparent 45%),
+        radial-gradient(circle at 50% 80%, rgba(45, 212, 191, 0.2) 0%, transparent 50%);
+      animation: auroraDrift 18s ease-in-out infinite alternate;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    @keyframes auroraDrift {
+      0% { transform: rotate(0deg) scale(1); }
+      100% { transform: rotate(6deg) scale(1.08); }
+    }
+
+    /* Frosted Glassmorphism Cards */
+    .ice-card {
+      background: rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      box-shadow: 0 12px 32px rgba(7, 36, 72, 0.35), inset 0 0 20px rgba(255, 255, 255, 0.25);
+      transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .ice-card:hover {
+      transform: translateY(-8px) scale(1.02);
+      background: rgba(255, 255, 255, 0.25);
+      border-color: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 20px 40px rgba(56, 189, 248, 0.45), inset 0 0 28px rgba(255, 255, 255, 0.45);
+    }
+
+    .ice-card:active {
+      transform: translateY(-2px) scale(0.98);
+    }
+
+    /* Floating Animation for Icons */
+    .float-slow {
+      animation: floatY 4s ease-in-out infinite;
+    }
+    .float-delay {
+      animation: floatY 4.5s ease-in-out 1.2s infinite;
+    }
+
+    @keyframes floatY {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+
+    /* Sparkle Text Shimmer */
+    .shimmer-text {
+      background: linear-gradient(90deg, #ffffff 0%, #bae6fd 25%, #f5d0fe 50%, #bae6fd 75%, #ffffff 100%);
+      background-size: 200% auto;
+      color: transparent;
+      -webkit-background-clip: text;
+      background-clip: text;
+      animation: shimmer 4s linear infinite;
+    }
+
+    @keyframes shimmer {
+      to { background-position: 200% center; }
+    }
+
+    /* Magic Cursor Trail Particles */
+    .magic-particle {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+      animation: particleFade 0.9s ease-out forwards;
+    }
+
+    @keyframes particleFade {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1) rotate(0deg);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, calc(-50% + 25px)) scale(0.2) rotate(180deg);
+      }
+    }
+
+    /* Snowfall Canvas */
+    #snowCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(12, 36, 66, 0.5);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(186, 230, 253, 0.5);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="text-white font-sans antialiased selection:bg-ice-300 selection:text-ice-900">
+
+  <!-- Aurora Background Layer (Shown when CUSTOM_BACKGROUND_URL is empty) -->
+  <div id="auroraBg" class="aurora"></div>
+
+  <!-- Custom Background Overlay (Shown when CUSTOM_BACKGROUND_URL is provided) -->
+  <div id="customBgOverlay" class="custom-bg-overlay hidden"></div>
+
+  <!-- Falling Snowflakes Canvas -->
+  <canvas id="snowCanvas"></canvas>
+
+  <!-- Main Wrapper -->
+  <div class="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 flex flex-col min-h-screen justify-between">
+
+    <!-- Top Bar: Magic Wand & Sound Mute Toggle -->
+    <header class="flex flex-wrap items-center justify-between gap-3 mb-6">
+      <div class="flex items-center gap-2 bg-white/15 backdrop-blur-md border border-white/30 rounded-full px-4 py-2 shadow-lg">
+        <!-- Inline SVG Crown -->
+        <svg class="w-6 h-6 text-yellow-200 drop-shadow" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/>
+        </svg>
+        <span class="font-display font-semibold text-sm sm:text-base tracking-wide text-ice-100">Katie's Ice Palace</span>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Magic Burst Button -->
+        <button id="magicBurstBtn" class="flex items-center gap-2 bg-gradient-to-r from-sky-400/40 to-purple-400/40 hover:from-sky-400/60 hover:to-purple-400/60 backdrop-blur-md border border-white/40 rounded-full px-4 py-2 text-sm font-bold shadow-lg transition transform hover:scale-105 active:scale-95">
+          <!-- Magic Wand SVG -->
+          <svg class="w-5 h-5 text-yellow-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 4V2m0 14v-2M8 9h2m10 0h2M17.8 11.8L19 13m-9.8-1.2L8 13m9.8-5.8L19 6M9.2 6.2L8 5M3 21l9-9" />
+          </svg>
+          <span>Cast Ice Magic!</span>
+        </button>
+
+        <!-- Sound Chimes Mute Toggle -->
+        <button id="soundToggleBtn" class="flex items-center gap-1.5 bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/30 rounded-full px-3.5 py-2 text-xs sm:text-sm font-semibold text-ice-100 transition" title="Toggle Ice Chimes">
+          <span id="soundIcon">🔔</span>
+          <span id="soundText" class="hidden sm:inline">Sound On</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Hero Greeting Banner -->
+    <section class="text-center mb-10 sm:mb-12 relative">
+      <!-- Decorative Inline Ice Castle SVG -->
+      <div class="flex justify-center mb-3">
+        <div class="relative float-slow">
+          <svg class="w-24 h-24 sm:w-28 sm:h-28 text-ice-200 drop-shadow-[0_0_20px_rgba(125,211,252,0.85)]" viewBox="0 0 100 100" fill="none">
+            <!-- Central Spire -->
+            <path d="M50 6L42 28H58L50 6Z" fill="url(#iceGrad1)" stroke="#ffffff" stroke-width="1.5"/>
+            <rect x="43" y="28" width="14" height="24" fill="url(#iceGrad2)" stroke="#ffffff" stroke-width="1.5"/>
+            <!-- Left & Right Towers -->
+            <path d="M30 22L24 38H36L30 22Z" fill="url(#iceGrad1)" stroke="#ffffff" stroke-width="1.5"/>
+            <rect x="25" y="38" width="10" height="22" fill="url(#iceGrad2)" stroke="#ffffff" stroke-width="1.5"/>
+            <path d="M70 22L64 38H76L70 22Z" fill="url(#iceGrad1)" stroke="#ffffff" stroke-width="1.5"/>
+            <rect x="65" y="38" width="10" height="22" fill="url(#iceGrad2)" stroke="#ffffff" stroke-width="1.5"/>
+            <!-- Main Palace Base -->
+            <path d="M18 60L50 46L82 60V88H18V60Z" fill="url(#iceGrad3)" stroke="#ffffff" stroke-width="2"/>
+            <!-- Arched Ice Door -->
+            <path d="M42 88V72C42 67.5817 45.5817 64 50 64C54.4183 64 58 67.5817 58 72V88H42Z" fill="#0c4a6e" stroke="#bae6fd" stroke-width="1.5"/>
+            <!-- Sparkling Stars -->
+            <path d="M15 20L17 24L21 26L17 28L15 32L13 28L9 26L13 24L15 20Z" fill="#fef08a"/>
+            <path d="M85 15L86.5 18L90 19.5L86.5 21L85 24L83.5 21L80 19.5L83.5 18L85 15Z" fill="#f5d0fe"/>
+            <defs>
+              <linearGradient id="iceGrad1" x1="50" y1="6" x2="50" y2="38" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#ffffff"/>
+                <stop offset="1" stop-color="#7dd3fc"/>
+              </linearGradient>
+              <linearGradient id="iceGrad2" x1="50" y1="28" x2="50" y2="60" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#bae6fd"/>
+                <stop offset="1" stop-color="#38bdf8"/>
+              </linearGradient>
+              <linearGradient id="iceGrad3" x1="50" y1="46" x2="50" y2="88" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#e0f2fe" stop-opacity="0.95"/>
+                <stop offset="1" stop-color="#818cf8" stop-opacity="0.85"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+      </div>
+
+      <h1 class="font-display text-4xl sm:text-5xl md:text-6xl font-bold tracking-tight shimmer-text drop-shadow-md mb-3">
+        Welcome, Princess Katie!
+      </h1>
+
+      <p class="text-ice-100 text-base sm:text-xl font-medium max-w-2xl mx-auto drop-shadow">
+        Choose a magical door below to start your adventure! ❄️✨
+      </p>
+    </section>
+
+    <!-- Main 4 Magical Adventure Category Buttons Grid -->
+    <main class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+
+      <!-- 1. GAMES CARD -->
+      <button onclick="openCategoryModal('games')" class="ice-card rounded-3xl p-6 sm:p-7 text-center flex flex-col items-center justify-between group cursor-pointer focus:outline-none focus:ring-4 focus:ring-sky-300">
+        <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-sky-300 to-blue-600 flex items-center justify-center mb-4 shadow-lg group-hover:scale-110 transition-transform">
+          <svg class="w-12 h-12 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v20M2 12h20M4.93 4.93l14.14 14.14M19.07 4.93L4.93 19.07" />
+            <circle cx="12" cy="12" r="3" fill="currentColor"/>
+          </svg>
+        </div>
+        <div>
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-white mb-2">Ice Games</h2>
+          <p class="text-ice-100 text-sm sm:text-base font-medium leading-snug">
+            Fun frozen games, puzzles & magical adventures!
+          </p>
+        </div>
+        <span class="mt-5 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white/25 text-white font-display font-semibold text-sm group-hover:bg-white group-hover:text-sky-700 transition">
+          Open Games ❄️
+        </span>
+      </button>
+
+      <!-- 2. LEARNING CARD -->
+      <button onclick="openCategoryModal('learning')" class="ice-card rounded-3xl p-6 sm:p-7 text-center flex flex-col items-center justify-between group cursor-pointer focus:outline-none focus:ring-4 focus:ring-purple-300">
+        <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-purple-400 to-indigo-600 flex items-center justify-center mb-4 shadow-lg group-hover:scale-110 transition-transform">
+          <svg class="w-12 h-12 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+        </div>
+        <div>
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-white mb-2">Magic Learning</h2>
+          <p class="text-ice-100 text-sm sm:text-base font-medium leading-snug">
+            Reading, numbers, science & crystal brain games!
+          </p>
+        </div>
+        <span class="mt-5 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white/25 text-white font-display font-semibold text-sm group-hover:bg-white group-hover:text-purple-700 transition">
+          Start Learning ✨
+        </span>
+      </button>
+
+      <!-- 3. ART & COLORING CARD -->
+      <button onclick="openCategoryModal('art')" class="ice-card rounded-3xl p-6 sm:p-7 text-center flex flex-col items-center justify-between group cursor-pointer focus:outline-none focus:ring-4 focus:ring-teal-300">
+        <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-teal-300 to-cyan-600 flex items-center justify-center mb-4 shadow-lg group-hover:scale-110 transition-transform">
+          <svg class="w-12 h-12 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.53 16.122a3 3 0 00-5.78 1.128 2.25 2.25 0 01-2.4 2.245 4.5 4.5 0 008.4-2.245c0-.399-.078-.78-.22-1.128zm0 0a15.998 15.998 0 003.388-1.62m-5.043-.025a15.994 15.994 0 011.622-3.395m3.42 3.42a15.995 15.995 0 004.764-4.648l3.876-5.814a1.151 1.151 0 00-1.597-1.597L14.146 6.32a15.996 15.996 0 00-4.649 4.763m3.42 3.42a6.776 6.776 0 00-3.42-3.42" />
+          </svg>
+        </div>
+        <div>
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-white mb-2">Frost Art</h2>
+          <p class="text-ice-100 text-sm sm:text-base font-medium leading-snug">
+            Coloring pages, drawing & creative princess crafts!
+          </p>
+        </div>
+        <span class="mt-5 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white/25 text-white font-display font-semibold text-sm group-hover:bg-white group-hover:text-teal-700 transition">
+          Create Art 🎨
+        </span>
+      </button>
+
+      <!-- 4. VIDEOS & STORIES CARD -->
+      <button onclick="openCategoryModal('videos')" class="ice-card rounded-3xl p-6 sm:p-7 text-center flex flex-col items-center justify-between group cursor-pointer focus:outline-none focus:ring-4 focus:ring-pink-300">
+        <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-pink-400 to-purple-600 flex items-center justify-center mb-4 shadow-lg group-hover:scale-110 transition-transform">
+          <svg class="w-12 h-12 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+          </svg>
+        </div>
+        <div>
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-white mb-2">Songs & Stories</h2>
+          <p class="text-ice-100 text-sm sm:text-base font-medium leading-snug">
+            Magical sing-alongs, cartoons & fairy tale stories!
+          </p>
+        </div>
+        <span class="mt-5 inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white/25 text-white font-display font-semibold text-sm group-hover:bg-white group-hover:text-pink-700 transition">
+          Watch & Listen 🎵
+        </span>
+      </button>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="text-center text-ice-200/80 text-xs sm:text-sm font-medium pb-2">
+      <p>❄️ Specially made for Princess Katie • Move your cursor or tap anywhere for ice sparkles! ❄️</p>
+    </footer>
+
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- CATEGORY ITEMS MODAL OVERLAY                                          -->
+  <!-- ===================================================================== -->
+  <div id="modalBackdrop" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+    <div id="modalBox" class="relative w-full max-w-5xl bg-gradient-to-b from-sky-900/95 via-indigo-950/95 to-slate-900/95 border-2 border-sky-300/60 rounded-3xl shadow-[0_0_50px_rgba(56,189,248,0.5)] p-5 sm:p-8 text-white my-auto max-h-[90vh] overflow-y-auto">
+      
+      <!-- Close Modal Button -->
+      <button id="closeModalBtn" class="absolute top-4 right-4 sm:top-6 sm:right-6 w-11 h-11 rounded-full bg-white/15 hover:bg-rose-500/80 border border-white/30 flex items-center justify-center text-white font-bold text-xl transition transform hover:scale-110" aria-label="Close">
+        ✕
+      </button>
+
+      <!-- Dynamic Modal Header -->
+      <div class="mb-6 pr-12">
+        <h2 id="modalTitle" class="font-display text-2xl sm:text-4xl font-bold text-sky-200">Category Title</h2>
+        <p id="modalSubtitle" class="text-ice-100 text-sm sm:text-base mt-1">Tap any card below to open it!</p>
+      </div>
+
+      <!-- Dynamic Grid of Items Built from Your 3 Parallel Arrays -->
+      <div id="categoryItemsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- Cards injected dynamically from CATEGORIES[key].names, .links, and .images -->
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- PARENT CONFIGURATION & APP SCRIPT                                     -->
+  <!-- ===================================================================== -->
+  <script>
+    /* =========================================================================
+       1. CUSTOM BACKGROUND IMAGE PLACEHOLDER
+       -------------------------------------------------------------------------
+       Paste the URL or local file path of Katie's custom background image below.
+       Examples:
+         const CUSTOM_BACKGROUND_URL = "./katie-elsa-bg.jpg";
+         const CUSTOM_BACKGROUND_URL = "https://example.com/my-elsa-wallpaper.jpg";
+       Leave it as "" (empty quotes) to use the default animated aurora & snow.
+    ========================================================================= */
+    const CUSTOM_BACKGROUND_URL = "https://images5.alphacoders.com/512/thumb-1920-512463.jpg";
+
+
+    /* =========================================================================
+       2. KATIE'S CATEGORY ITEMS (3 PARALLEL ARRAYS PER CATEGORY)
+       -------------------------------------------------------------------------
+       Each category has 3 separate arrays that match by position (index):
+         - names:  The title shown on the card
+         - links:  The website URL or local HTML file opened when clicked
+         - images: The picture URL or local image path shown on the card
+
+       Example: names[0], links[0], and images[0] all belong to the 1st item!
+       To add a new item, simply add a new entry to all 3 arrays in that section.
+       If an image URL is empty ("") or fails to load, a cute ice crystal card
+       will be shown automatically!
+    ========================================================================= */
+    const CATEGORIES = {
+      games: {
+        title: "❄️ Katie's Ice Games",
+        subtitle: "Pick a game to play!",
+        // Array 1: Item Names
+        names: [
+          "Disney Frozen Adventures",
+          "PBS Kids Games",
+          "Snowflake Memory Puzzle",
+          "Build a Snowman Game"
+        ],
+        // Array 2: Item Links (URLs or local files like "./games/puzzle.html")
+        links: [
+          "https://frozen.disney.com/",
+          "https://pbskids.org/games",
+          "https://www.abcya.com/",
+          "https://pbskids.org/games/winter"
+        ],
+        // Array 3: Item Image Links (URLs or local images like "./images/game1.png")
+        images: [
+          "https://placehold.co/600x360/0284c7/ffffff?text=Frozen+Adventures+%E2%9D%84%EF%B8%8F",
+          "https://placehold.co/600x360/2563eb/ffffff?text=PBS+Kids+Games+%F0%9F%8E%AE",
+          "https://placehold.co/600x360/4f46e5/ffffff?text=Snowflake+Puzzle+%F0%9F%92%8E",
+          "https://placehold.co/600x360/0891b2/ffffff?text=Build+a+Snowman+%E2%9B%84"
+        ]
+      },
+
+      learning: {
+        title: "✨ Magic Learning",
+        subtitle: "Explore fun reading, math, and animal worlds!",
+        // Array 1: Item Names
+        names: [
+          "Starfall Reading & Math",
+          "National Geographic Kids",
+          "ABCya! Learning Games",
+          "NASA Kids' Club"
+        ],
+        // Array 2: Item Links
+        links: [
+          "https://www.starfall.com/",
+          "https://kids.nationalgeographic.com/",
+          "https://www.abcya.com/",
+          "https://www.nasa.gov/kidsclub/"
+        ],
+        // Array 3: Item Image Links
+        images: [
+          "https://placehold.co/600x360/7c3aed/ffffff?text=Starfall+Magic+%E2%AD%90",
+          "https://placehold.co/600x360/0d9488/ffffff?text=Nat+Geo+Kids+%F0%9F%A6%8A",
+          "https://placehold.co/600x360/6366f1/ffffff?text=ABCya+Learning+%F0%9F%93%9A",
+          "https://placehold.co/600x360/1d4ed8/ffffff?text=NASA+Kids+Club+%F0%9F%9A%80"
+        ]
+      },
+
+      art: {
+        title: "🎨 Frost Art & Coloring",
+        subtitle: "Draw, color, and create magical ice art!",
+        // Array 1: Item Names
+        names: [
+          "Frozen Coloring Pages",
+          "Tate Kids Art Studio",
+          "Crayola Coloring & Crafts",
+          "Quick, Draw! Magic Sketch"
+        ],
+        // Array 2: Item Links
+        links: [
+          "/coloring_book",
+          "https://www.tate.org.uk/kids",
+          "https://www.crayola.com/free-coloring-pages/",
+          "https://quickdraw.withgoogle.com/"
+        ],
+        // Array 3: Item Image Links
+        images: [
+          "https://placehold.co/600x360/0891b2/ffffff?text=Frozen+Coloring+%F0%9F%96%8D%EF%B8%8F",
+          "https://placehold.co/600x360/9333ea/ffffff?text=Tate+Kids+Art+%F0%9F%8E%A8",
+          "https://placehold.co/600x360/0284c7/ffffff?text=Crayola+Crafts+%E2%9C%A8",
+          "https://placehold.co/600x360/4338ca/ffffff?text=Magic+Sketch+%F0%9F%AA%84"
+        ]
+      },
+
+      videos: {
+        title: "🎵 Songs & Stories",
+        subtitle: "Watch cartoons, sing along, and listen to stories!",
+        // Array 1: Item Names
+        names: [
+          "YouTube Kids",
+          "Storyline Online Books",
+          "Disney+ Frozen",
+          "PBS Kids Videos"
+        ],
+        // Array 2: Item Links
+        links: [
+          "https://www.youtubekids.com/",
+          "https://storylineonline.net/",
+          "https://www.disneyplus.com/",
+          "https://pbskids.org/video"
+        ],
+        // Array 3: Item Image Links
+        images: [
+          "https://placehold.co/600x360/db2777/ffffff?text=YouTube+Kids+%F0%9F%93%BA",
+          "https://placehold.co/600x360/7e22ce/ffffff?text=Storyline+Online+%F0%9F%93%96",
+          "https://placehold.co/600x360/0369a1/ffffff?text=Disney%2B+Frozen+%F0%9F%91%91",
+          "https://placehold.co/600x360/2563eb/ffffff?text=PBS+Kids+Videos+%F0%9F%8E%B5"
+        ]
+      }
+    };
+
+
+    /* =========================================================================
+       3. APPLY CUSTOM BACKGROUND (IF PROVIDED)
+    ========================================================================= */
+    function applyCustomBackground() {
+      const trimmedBg = (CUSTOM_BACKGROUND_URL || "").trim();
+      if (trimmedBg !== "") {
+        document.body.style.backgroundImage = `url('${trimmedBg}')`;
+        document.getElementById("auroraBg").classList.add("hidden");
+        document.getElementById("customBgOverlay").classList.remove("hidden");
+      }
+    }
+    applyCustomBackground();
+
+
+    /* =========================================================================
+       4. MODAL & DYNAMIC ITEM RENDERING FROM THE 3 ARRAYS
+    ========================================================================= */
+    const modalBackdrop = document.getElementById("modalBackdrop");
+    const modalTitle = document.getElementById("modalTitle");
+    const modalSubtitle = document.getElementById("modalSubtitle");
+    const categoryItemsGrid = document.getElementById("categoryItemsGrid");
+
+    // Fallback handler if an image URL is empty or fails to load
+    function handleImageFallback(imgElement, itemTitle) {
+      const wrapper = imgElement.parentElement;
+      wrapper.innerHTML = `
+        <div class="w-full h-full bg-gradient-to-br from-sky-400/40 via-indigo-500/40 to-purple-500/40 flex flex-col items-center justify-center p-4 text-center">
+          <span class="text-5xl mb-2 drop-shadow">❄️</span>
+          <span class="font-display font-bold text-sm text-sky-100 line-clamp-2">${itemTitle}</span>
+        </div>
+      `;
+    }
+
+    function openCategoryModal(categoryKey) {
+      const category = CATEGORIES[categoryKey];
+      if (!category) return;
+
+      playMagicChime();
+      modalTitle.textContent = category.title;
+      modalSubtitle.textContent = category.subtitle;
+
+      const names = category.names || [];
+      const links = category.links || [];
+      const images = category.images || [];
+
+      // Loop through the 3 parallel arrays to build each item card
+      let cardsHTML = "";
+      for (let i = 0; i < names.length; i++) {
+        const itemName = names[i] || `Magical Item ${i + 1}`;
+        const itemLink = links[i] || "#";
+        const itemImage = (images[i] || "").trim();
+
+        const imageBlock = itemImage
+          ? `<img src="${itemImage}" alt="${itemName}" loading="lazy" onerror="handleImageFallback(this, '${itemName.replace(/'/g, "\\'")}')" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />`
+          : `<div class="w-full h-full bg-gradient-to-br from-sky-400/40 via-indigo-500/40 to-purple-500/40 flex flex-col items-center justify-center p-4 text-center">
+               <span class="text-5xl mb-2 drop-shadow">❄️</span>
+               <span class="font-display font-bold text-sm text-sky-100">${itemName}</span>
+             </div>`;
+
+        cardsHTML += `
+          <a href="${itemLink}" target="_blank" rel="noopener noreferrer"
+             class="group block rounded-2xl overflow-hidden bg-white/15 hover:bg-white/25 border-2 border-white/30 hover:border-sky-200 shadow-lg transition-all duration-300 transform hover:-translate-y-1.5 focus:outline-none focus:ring-4 focus:ring-sky-300">
+            <div class="w-full h-40 sm:h-44 overflow-hidden bg-sky-950/60 relative">
+              ${imageBlock}
+            </div>
+            <div class="p-4 flex items-center justify-between gap-2">
+              <h3 class="font-display font-bold text-lg text-white group-hover:text-sky-200 transition truncate">
+                ${itemName}
+              </h3>
+              <span class="shrink-0 w-8 h-8 rounded-full bg-white/20 group-hover:bg-sky-400 group-hover:text-slate-950 flex items-center justify-center text-sm font-bold transition">
+                ↗
+              </span>
+            </div>
+          </a>
+        `;
+      }
+
+      categoryItemsGrid.innerHTML = cardsHTML;
+      modalBackdrop.classList.remove("hidden");
+    }
+
+    function closeModal() {
+      modalBackdrop.classList.add("hidden");
+    }
+
+    document.getElementById("closeModalBtn").addEventListener("click", closeModal);
+    modalBackdrop.addEventListener("click", (e) => {
+      if (e.target === modalBackdrop) closeModal();
+    });
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !modalBackdrop.classList.contains("hidden")) {
+        closeModal();
+      }
+    });
+
+
+    /* =========================================================================
+       5. FALLING SNOWFLAKES BACKGROUND CANVAS
+    ========================================================================= */
+    const snowCanvas = document.getElementById("snowCanvas");
+    const snowCtx = snowCanvas.getContext("2d");
+    let snowflakes = [];
+
+    function resizeSnowCanvas() {
+      snowCanvas.width = window.innerWidth;
+      snowCanvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resizeSnowCanvas);
+    resizeSnowCanvas();
+
+    function initSnowflakes() {
+      const count = Math.min(85, Math.floor(window.innerWidth / 15));
+      snowflakes = [];
+      for (let i = 0; i < count; i++) {
+        snowflakes.push({
+          x: Math.random() * snowCanvas.width,
+          y: Math.random() * snowCanvas.height,
+          r: Math.random() * 3.5 + 1.5,
+          speedY: Math.random() * 1.1 + 0.4,
+          speedX: (Math.random() - 0.5) * 0.6,
+          opacity: Math.random() * 0.65 + 0.25,
+          wobble: Math.random() * Math.PI * 2
+        });
+      }
+    }
+    initSnowflakes();
+
+    function animateSnow() {
+      snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+      for (let f of snowflakes) {
+        f.wobble += 0.02;
+        f.y += f.speedY;
+        f.x += f.speedX + Math.sin(f.wobble) * 0.3;
+
+        if (f.y > snowCanvas.height + 10) {
+          f.y = -10;
+          f.x = Math.random() * snowCanvas.width;
+        }
+        if (f.x > snowCanvas.width + 10) f.x = -10;
+        if (f.x < -10) f.x = snowCanvas.width + 10;
+
+        snowCtx.beginPath();
+        snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        snowCtx.fillStyle = `rgba(255, 255, 255, ${f.opacity})`;
+        snowCtx.fill();
+      }
+      requestAnimationFrame(animateSnow);
+    }
+    animateSnow();
+
+
+    /* =========================================================================
+       6. MAGIC SPARKLE TRAIL & ICE CHIME SOUND EFFECTS
+    ========================================================================= */
+    const SPARKLE_SHAPES = ["❄️", "✨", "💎", "⭐", "💠"];
+    let lastTrailTime = 0;
+    let soundMuted = false;
+
+    document.getElementById("soundToggleBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      soundMuted = !soundMuted;
+      document.getElementById("soundIcon").textContent = soundMuted ? "🔕" : "🔔";
+      document.getElementById("soundText").textContent = soundMuted ? "Muted" : "Sound On";
+    });
+
+    function createMagicParticle(x, y) {
+      const el = document.createElement("div");
+      el.className = "magic-particle";
+      el.textContent = SPARKLE_SHAPES[Math.floor(Math.random() * SPARKLE_SHAPES.length)];
+      el.style.left = `${x}px`;
+      el.style.top = `${y}px`;
+      el.style.fontSize = `${Math.floor(Math.random() * 14 + 14)}px`;
+      document.body.appendChild(el);
+      setTimeout(() => el.remove(), 900);
+    }
+
+    function spawnBurst(cx, cy, count = 12) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count;
+        const dist = Math.random() * 80 + 20;
+        const px = cx + Math.cos(angle) * dist;
+        const py = cy + Math.sin(angle) * dist;
+        setTimeout(() => createMagicParticle(px, py), i * 12);
+      }
+    }
+
+    window.addEventListener("mousemove", (e) => {
+      const now = Date.now();
+      if (now - lastTrailTime > 55) {
+        lastTrailTime = now;
+        createMagicParticle(e.clientX, e.clientY);
+      }
+    });
+
+    window.addEventListener("click", (e) => {
+      spawnBurst(e.clientX, e.clientY, 10);
+    });
+
+    document.getElementById("magicBurstBtn").addEventListener("click", (e) => {
+      e.stopPropagation();
+      playMagicChime();
+      for (let i = 0; i < 35; i++) {
+        setTimeout(() => {
+          createMagicParticle(
+            Math.random() * window.innerWidth,
+            Math.random() * window.innerHeight
+          );
+        }, i * 25);
+      }
+    });
+
+    function playMagicChime() {
+      if (soundMuted) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51];
+        notes.forEach((f, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(f, ctx.currentTime + idx * 0.07);
+          gain.gain.setValueAtTime(0.1, ctx.currentTime + idx * 0.07);
+          gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + idx * 0.07 + 0.6);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + idx * 0.07);
+          osc.stop(ctx.currentTime + idx * 0.07 + 0.65);
+        });
+      } catch (err) {
+        // Ignore audio errors if blocked before user interaction
+      }
+    }
+  </script>
+</body>
+</html>
