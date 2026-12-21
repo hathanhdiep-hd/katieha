@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Katie's Magical Photo Album ✨</title>
+
+  <!-- Tailwind CSS for responsive layout and utility classes -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Friendly, rounded kid-friendly fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ============================================================
+       CUSTOM STYLES FOR KATIE'S PASTEL-MAGICAL THEME
+       ============================================================ */
+    :root {
+      --bg-sky: #e0f2fe;
+      --bg-lavender: #f3e8ff;
+      --bg-pink: #fce7f3;
+    }
+
+    html, body {
+      height: 100%;
+      min-height: 100dvh;
+      margin: 0;
+      padding: 0;
+      font-family: 'Fredoka', 'Quicksand', sans-serif;
+      background: linear-gradient(135deg, var(--bg-sky) 0%, var(--bg-lavender) 50%, var(--bg-pink) 100%);
+      background-attachment: fixed;
+      color: #4c1d95;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    /* Fallback simulated fullscreen class for iOS Safari / restricted browsers */
+    .pseudo-fullscreen {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      height: 100dvh !important;
+      z-index: 9999 !important;
+      overflow-y: auto !important;
+      background: linear-gradient(135deg, var(--bg-sky) 0%, var(--bg-lavender) 50%, var(--bg-pink) 100%);
+    }
+
+    /* Soft floating sparkle animation in the background */
+    @keyframes floatSparkle {
+      0%, 100% { transform: translateY(0px) rotate(0deg) scale(1); opacity: 0.55; }
+      50% { transform: translateY(-14px) rotate(18deg) scale(1.15); opacity: 0.95; }
+    }
+
+    .sparkle-bg {
+      position: fixed;
+      pointer-events: none;
+      z-index: 0;
+      animation: floatSparkle 5s ease-in-out infinite;
+    }
+
+    /* Cute bubbly photo card hover/tap feel */
+    .photo-card {
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;
+      box-shadow: 0 10px 24px -6px rgba(139, 92, 246, 0.22), 0 4px 10px -2px rgba(244, 114, 182, 0.18);
+    }
+
+    .photo-card:hover {
+      transform: translateY(-6px) scale(1.025);
+      box-shadow: 0 18px 32px -8px rgba(139, 92, 246, 0.32), 0 8px 16px -4px rgba(244, 114, 182, 0.25);
+    }
+
+    .photo-card:active {
+      transform: scale(0.96);
+    }
+
+    /* Big bubbly buttons for little fingers */
+    .magic-btn {
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease;
+      box-shadow: 0 6px 0 rgba(0, 0, 0, 0.09), 0 10px 18px rgba(139, 92, 246, 0.2);
+    }
+
+    .magic-btn:active {
+      transform: translateY(4px) scale(0.95);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.09), 0 4px 8px rgba(139, 92, 246, 0.18);
+    }
+
+    /* Lightbox fade-in & photo pop animation */
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.92); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    .animate-pop {
+      animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Hide scrollbar softly on gallery */
+    ::-webkit-scrollbar {
+      width: 10px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.4);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, #c4b5fd, #f9a8d4);
+      border-radius: 999px;
+      border: 2px solid rgba(255, 255, 255, 0.6);
+    }
+  </style>
+</head>
+<body class="relative flex flex-col min-h-[100dvh]">
+
+  <!-- ============================================================
+       DECORATIVE FLOATING SPARKLES
+       ============================================================ -->
+  <div class="sparkle-bg text-3xl top-6 left-4" style="animation-delay: 0s;">✨</div>
+  <div class="sparkle-bg text-2xl top-24 right-8" style="animation-delay: 1.2s;">🌸</div>
+  <div class="sparkle-bg text-4xl bottom-16 left-8" style="animation-delay: 2.1s;">🦋</div>
+  <div class="sparkle-bg text-3xl bottom-24 right-6" style="animation-delay: 0.7s;">⭐</div>
+  <div class="sparkle-bg text-2xl top-1/2 left-3 hidden md:block" style="animation-delay: 1.8s;">💖</div>
+  <div class="sparkle-bg text-2xl top-1/3 right-4 hidden md:block" style="animation-delay: 2.6s;">✨</div>
+
+  <!-- ============================================================
+       HEADER BAR (PROMINENT FULLSCREEN & LOAD FOLDER BUTTONS)
+       ============================================================ -->
+  <header class="sticky top-0 z-30 w-full backdrop-blur-md bg-white/65 border-b-4 border-white/80 shadow-sm px-4 py-3 sm:px-6">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      
+      <!-- Title & Cute Badge -->
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-3xl bg-gradient-to-br from-pink-300 via-purple-300 to-sky-300 flex items-center justify-center shadow-md border-4 border-white text-2xl sm:text-3xl">
+          👑
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-3xl font-bold tracking-wide bg-gradient-to-r from-purple-600 via-pink-500 to-sky-500 bg-clip-text text-transparent leading-tight">
+            Katie's Album
+          </h1>
+          <p id="photoCountLabel" class="text-xs sm:text-sm font-semibold text-purple-500/90">
+            Loading magical pictures...
+          </p>
+        </div>
+      </div>
+
+      <!-- Parent & Kid Controls -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        
+        <!-- Load Local Folder Button (works without a server!) -->
+        <input
+          id="folderInput"
+          type="file"
+          webkitdirectory
+          directory
+          multiple
+          accept="image/*"
+          class="hidden"
+          aria-label="Choose a photo folder"
+        />
+        <button
+          id="loadFolderBtn"
+          type="button"
+          class="magic-btn flex items-center gap-2 px-4 py-2.5 sm:px-5 sm:py-3 rounded-full bg-gradient-to-b from-amber-200 to-amber-300 hover:from-amber-100 hover:to-amber-200 text-amber-900 font-bold text-sm sm:text-base border-4 border-white cursor-pointer"
+          title="Select a folder of photos from your computer or tablet"
+        >
+          <span class="text-lg sm:text-xl">📁</span>
+          <span>Load Folder</span>
+        </button>
+
+        <!-- Sound Toggle Button -->
+        <button
+          id="soundToggleBtn"
+          type="button"
+          class="magic-btn flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-b from-pink-200 to-pink-300 hover:from-pink-100 hover:to-pink-200 text-pink-900 text-xl sm:text-2xl border-4 border-white cursor-pointer"
+          aria-label="Toggle cheerful sounds"
+          title="Toggle Sounds"
+        >
+          <span id="soundIcon">🔊</span>
+        </button>
+
+        <!-- Prominent Fullscreen Button -->
+        <button
+          id="fullscreenBtn"
+          type="button"
+          class="magic-btn flex items-center gap-2 px-4 py-2.5 sm:px-5 sm:py-3 rounded-full bg-gradient-to-b from-sky-300 to-purple-300 hover:from-sky-200 hover:to-purple-200 text-purple-950 font-bold text-sm sm:text-base border-4 border-white cursor-pointer"
+          aria-label="Toggle Fullscreen"
+          title="Make it Fullscreen!"
+        >
+          <span id="fullscreenIcon" class="text-lg sm:text-xl">⛶</span>
+          <span id="fullscreenText">Fullscreen</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ============================================================
+       MAIN GALLERY GRID
+       ============================================================ -->
+  <main class="relative z-10 flex-1 w-full max-w-7xl mx-auto px-4 py-6 sm:px-6 sm:py-8">
+    
+    <!-- Gentle toast notification for folder loading / messages -->
+    <div
+      id="statusBanner"
+      class="hidden mb-5 px-5 py-3 rounded-3xl bg-white/80 border-4 border-white text-center text-purple-700 font-semibold shadow-sm animate-pop"
+    ></div>
+
+    <!-- Thumbnail Gallery Grid -->
+    <div
+      id="galleryGrid"
+      class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 sm:gap-6 pb-10"
+    >
+      <!-- Photo cards are injected here dynamically by JavaScript -->
+    </div>
+
+    <!-- Empty state shown only if a user picks an empty folder -->
+    <div
+      id="emptyState"
+      class="hidden flex-col items-center justify-center text-center py-16 px-4 bg-white/60 rounded-[2.5rem] border-4 border-white shadow-md"
+    >
+      <div class="text-6xl mb-4">🦄</div>
+      <h2 class="text-2xl font-bold text-purple-700 mb-2">No pictures found in that folder!</h2>
+      <p class="text-purple-500 font-medium mb-6 max-w-md">
+        Ask Mom or Dad to tap <strong>Load Folder</strong> and pick a folder that has your photos inside (like <code>image/album</code>).
+      </p>
+      <button
+        id="resetDemoBtn"
+        type="button"
+        class="magic-btn px-6 py-3 rounded-full bg-gradient-to-b from-purple-300 to-pink-300 text-purple-950 font-bold border-4 border-white"
+      >
+        Show Example Album ✨
+      </button>
+    </div>
+  </main>
+
+  <!-- ============================================================
+       BIG DISTRACTION-FREE LIGHTBOX VIEWER
+       ============================================================ -->
+  <div
+    id="lightbox"
+    class="fixed inset-0 z-50 hidden flex-col justify-between bg-gradient-to-br from-sky-100/95 via-purple-100/95 to-pink-100/95 backdrop-blur-xl h-[100dvh] w-screen overflow-hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Photo Viewer"
+  >
+    <!-- Top Bar inside Lightbox -->
+    <div class="flex items-center justify-between gap-2 px-4 py-3 sm:px-6 sm:py-4 z-20">
+      
+      <!-- Back to Gallery Button -->
+      <button
+        id="closeLightboxBtn"
+        type="button"
+        class="magic-btn flex items-center gap-2 px-4 py-2.5 sm:px-6 sm:py-3 rounded-full bg-white hover:bg-pink-50 text-purple-800 font-bold text-sm sm:text-lg border-4 border-pink-200 cursor-pointer"
+      >
+        <span class="text-xl">⬅️</span>
+        <span>Gallery</span>
+      </button>
+
+      <!-- Photo Counter Pill -->
+      <div
+        id="lightboxCounter"
+        class="px-4 py-2 rounded-full bg-white/85 border-4 border-white text-purple-700 font-bold text-sm sm:text-lg shadow-sm"
+      >
+        1 / 3
+      </div>
+
+      <!-- Right Side Controls: Slideshow & Fullscreen -->
+      <div class="flex items-center gap-2">
+        <button
+          id="slideshowBtn"
+          type="button"
+          class="magic-btn flex items-center gap-2 px-4 py-2.5 sm:px-5 sm:py-3 rounded-full bg-gradient-to-b from-emerald-200 to-teal-300 hover:from-emerald-100 hover:to-teal-200 text-teal-950 font-bold text-sm sm:text-base border-4 border-white cursor-pointer"
+        >
+          <span id="slideshowIcon" class="text-lg">▶️</span>
+          <span id="slideshowText" class="hidden sm:inline">Play</span>
+        </button>
+
+        <button
+          id="lightboxFullscreenBtn"
+          type="button"
+          class="magic-btn flex items-center justify-center w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-b from-sky-200 to-purple-300 text-purple-950 text-xl border-4 border-white cursor-pointer"
+          title="Fullscreen"
+        >
+          <span id="lightboxFullscreenIcon">⛶</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Image Display Area (Swipeable!) -->
+    <div
+      id="lightboxStage"
+      class="relative flex-1 flex items-center justify-center px-3 sm:px-16 pb-2 min-h-0 touch-pan-y"
+    >
+      <!-- Huge Left / Previous Button (Desktop & Tablet) -->
+      <button
+        id="prevBtn"
+        type="button"
+        aria-label="Previous Photo"
+        class="magic-btn hidden sm:flex absolute left-4 md:left-6 z-20 items-center justify-center w-16 h-16 md:w-20 md:h-20 rounded-full bg-white/90 hover:bg-purple-50 text-purple-700 text-3xl md:text-4xl font-bold border-4 border-purple-200 cursor-pointer"
+      >
+        ◀
+      </button>
+
+      <!-- Big Photo Frame -->
+      <div class="relative w-full h-full flex flex-col items-center justify-center max-w-5xl max-h-full">
+        <div class="relative flex items-center justify-center max-w-full max-h-full p-2 sm:p-3 bg-white rounded-[2rem] shadow-2xl border-4 border-white/90">
+          <img
+            id="lightboxImage"
+            src=""
+            alt="Katie's photo"
+            class="max-w-full max-h-[65dvh] sm:max-h-[72dvh] w-auto h-auto object-contain rounded-[1.5rem] select-none"
+            draggable="false"
+          />
+        </div>
+        <!-- Cute Caption -->
+        <p
+          id="lightboxCaption"
+          class="mt-3 px-5 py-1.5 rounded-full bg-white/80 text-purple-700 font-bold text-base sm:text-xl shadow-sm border-2 border-white truncate max-w-[90vw]"
+        >
+          Katie's Picture
+        </p>
+      </div>
+
+      <!-- Huge Right / Next Button (Desktop & Tablet) -->
+      <button
+        id="nextBtn"
+        type="button"
+        aria-label="Next Photo"
+        class="magic-btn hidden sm:flex absolute right-4 md:right-6 z-20 items-center justify-center w-16 h-16 md:w-20 md:h-20 rounded-full bg-white/90 hover:bg-purple-50 text-purple-700 text-3xl md:text-4xl font-bold border-4 border-purple-200 cursor-pointer"
+      >
+        ▶
+      </button>
+    </div>
+
+    <!-- Bottom Big Navigation Buttons (Especially easy for toddlers on phones/tablets) -->
+    <div class="flex sm:hidden items-center justify-center gap-6 px-4 pb-5 pt-2 z-20">
+      <button
+        id="prevBtnMobile"
+        type="button"
+        aria-label="Previous Photo"
+        class="magic-btn flex-1 max-w-[160px] flex items-center justify-center gap-2 py-4 rounded-full bg-white text-purple-700 text-2xl font-bold border-4 border-purple-200"
+      >
+        ◀ <span>Back</span>
+      </button>
+      <button
+        id="nextBtnMobile"
+        type="button"
+        aria-label="Next Photo"
+        class="magic-btn flex-1 max-w-[160px] flex items-center justify-center gap-2 py-4 rounded-full bg-gradient-to-b from-pink-300 to-purple-300 text-purple-950 text-2xl font-bold border-4 border-white"
+      >
+        <span>Next</span> ▶
+      </button>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       JAVASCRIPT: EASY ALBUM CONFIG, FOLDER LOADER, AUDIO & SWIPE
+       ============================================================ -->
+  <script>
+    /**
+     * ============================================================
+     * 🌟 AUTO-NUMBERED ALBUM SETTINGS (For GitHub / Cloudflare Pages)
+     * ============================================================
+     * 1. Rename your photos in `image/album/` starting from 1:
+     *    1.jpg, 2.png, 3.jpg, 4.webp, etc.
+     * 2. Upload this HTML file together with the `image/` folder!
+     * 3. The app automatically scans for 1, 2, 3... with no manual list needed!
+     *
+     * Note: If you are opening this file directly from your computer
+     * without a web server, just tap the yellow "Load Folder" button
+     * at the top and choose your `image/album` folder!
+     */
+    const FOLDER_PREFIX = "image/album/";
+    const SUPPORTED_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "gif"];
+    const MAX_SCAN = 200;              // Maximum number to check
+    const MAX_CONSECUTIVE_MISSES = 5;  // Stop after 5 missing numbers in a row
+
+    // Gentle slideshow interval (4 seconds = 4000 ms)
+    const SLIDESHOW_DELAY_MS = 4000;
+
+    // ============================================================
+    // APPLICATION STATE
+    // ============================================================
+    let photos = []; // Array of { src, title, number, fallbackSvg }
+    let currentIndex = 0;
+    let soundEnabled = true;
+    let slideshowTimer = null;
+    let isPseudoFullscreen = false;
+    let objectUrlsToRevoke = [];
+    let activeScanToken = 0; // Cancels previous scan if user reloads or picks a folder
+
+    // Audio Context for cheerful Web Audio API chimes & pops
+    let audioCtx = null;
+
+    // DOM Element References
+    const galleryGrid = document.getElementById("galleryGrid");
+    const emptyState = document.getElementById("emptyState");
+    const photoCountLabel = document.getElementById("photoCountLabel");
+    const statusBanner = document.getElementById("statusBanner");
+
+    const folderInput = document.getElementById("folderInput");
+    const loadFolderBtn = document.getElementById("loadFolderBtn");
+    const resetDemoBtn = document.getElementById("resetDemoBtn");
+
+    const soundToggleBtn = document.getElementById("soundToggleBtn");
+    const soundIcon = document.getElementById("soundIcon");
+
+    const fullscreenBtn = document.getElementById("fullscreenBtn");
+    const fullscreenIcon = document.getElementById("fullscreenIcon");
+    const fullscreenText = document.getElementById("fullscreenText");
+    const lightboxFullscreenBtn = document.getElementById("lightboxFullscreenBtn");
+    const lightboxFullscreenIcon = document.getElementById("lightboxFullscreenIcon");
+
+    const lightbox = document.getElementById("lightbox");
+    const lightboxStage = document.getElementById("lightboxStage");
+    const lightboxImage = document.getElementById("lightboxImage");
+    const lightboxCaption = document.getElementById("lightboxCaption");
+    const lightboxCounter = document.getElementById("lightboxCounter");
+    const closeLightboxBtn = document.getElementById("closeLightboxBtn");
+
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const prevBtnMobile = document.getElementById("prevBtnMobile");
+    const nextBtnMobile = document.getElementById("nextBtnMobile");
+
+    const slideshowBtn = document.getElementById("slideshowBtn");
+    const slideshowIcon = document.getElementById("slideshowIcon");
+    const slideshowText = document.getElementById("slideshowText");
+
+    // ============================================================
+    // HELPER FUNCTIONS (BANNERS, PLACEHOLDERS, TITLES & SOUNDS)
+    // ============================================================
+    let bannerTimeout = null;
+    function showBanner(message, durationMs = 3500) {
+      if (!statusBanner) return;
+      statusBanner.textContent = message;
+      statusBanner.classList.remove("hidden");
+      if (bannerTimeout) clearTimeout(bannerTimeout);
+      bannerTimeout = setTimeout(() => {
+        statusBanner.classList.add("hidden");
+      }, durationMs);
+    }
+
+    function formatPrettyTitle(filename) {
+      const withoutExt = filename.replace(/\.[^/.]+$/, "");
+      return withoutExt.replace(/[-_]+/g, " ").trim() || "Katie's Photo";
+    }
+
+    function createCutePlaceholder(title, index = 0) {
+      const palettes = [
+        { bg1: "#fde68a", bg2: "#fbcfe8", emoji: "🦄" },
+        { bg1: "#bae6fd", bg2: "#ddd6fe", emoji: "🌸" },
+        { bg1: "#bbf7d0", bg2: "#fef08a", emoji: "🦋" },
+        { bg1: "#fecdd3", bg2: "#c7d2fe", emoji: "⭐" },
+        { bg1: "#e9d5ff", bg2: "#fbcfe8", emoji: "💖" }
+      ];
+      const p = palettes[index % palettes.length];
+      const safeTitle = String(title).replace(/[<>&'"]/g, "");
+      const svg = `
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+          <defs>
+            <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="${p.bg1}"/>
+              <stop offset="100%" stop-color="${p.bg2}"/>
+            </linearGradient>
+          </defs>
+          <rect width="400" height="400" rx="36" fill="url(#g)"/>
+          <text x="200" y="195" font-size="110" text-anchor="middle" dominant-baseline="middle">${p.emoji}</text>
+          <text x="200" y="300" font-family="sans-serif" font-weight="700" font-size="30" fill="#581c87" text-anchor="middle">${safeTitle}</text>
+        </svg>
+      `;
+      return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+    }
+
+    function ensureAudioContext() {
+      if (!soundEnabled) return null;
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          audioCtx = new AudioContextClass();
+        }
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playPopSound(frequency = 540) {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      try {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(frequency, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(frequency * 1.4, ctx.currentTime + 0.08);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.13);
+      } catch (e) {
+        // Ignore audio errors on restricted devices
+      }
+    }
+
+    function playChimeSound() {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      const notes = [523.25, 659.25, 783.99];
+      notes.forEach((freq, i) => {
+        try {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "triangle";
+          const start = ctx.currentTime + i * 0.08;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.07, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.25);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.26);
+        } catch (e) {
+          // Ignore audio errors
+        }
+      });
+    }
+
+    // ============================================================
+    // PROBE & AUTO-DISCOVER NUMBERED IMAGES (1, 2, 3, ...)
+    // ============================================================
+    function testImageUrl(url) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(true);
+        img.onerror = () => resolve(false);
+        img.src = url;
+      });
+    }
+
+    // Check extensions in order for a single number (e.g. 1.jpg -> 1.jpeg -> 1.png...)
+    async function findImageForNumber(num) {
+      for (const ext of SUPPORTED_EXTENSIONS) {
+        const candidateUrl = `${FOLDER_PREFIX}${num}.${ext}`;
+        const exists = await testImageUrl(candidateUrl);
+        if (exists) {
+          return candidateUrl;
+        }
+      }
+      return null;
+    }
+
+    // Show cute pastel placeholders when no numbered files exist yet
+    function showStarterPlaceholders() {
+      const starterLabels = [
+        { num: 1, title: "Photo #1" },
+        { num: 2, title: "Photo #2" },
+        { num: 3, title: "Photo #3" }
+      ];
+      photos = starterLabels.map((item, idx) => {
+        const placeholder = createCutePlaceholder(item.title, idx);
+        return {
+          src: placeholder,
+          title: item.title,
+          number: item.num,
+          fallbackSvg: placeholder
+        };
+      });
+      renderGallery();
+      photoCountLabel.textContent = "Drop 1.jpg, 2.png... into image/album/";
+      showBanner("Drop 1.jpg, 2.png, 3.jpg... into image/album/ or tap Load Folder! ✨", 5500);
+    }
+
+    async function loadAutoNumberedAlbum() {
+      const scanToken = ++activeScanToken;
+
+      // Clean up any previous local object URLs
+      objectUrlsToRevoke.forEach(url => URL.revokeObjectURL(url));
+      objectUrlsToRevoke = [];
+
+      photos = [];
+      renderGallery();
+      photoCountLabel.textContent = "Finding Katie's photos... ✨";
+      showBanner("Finding Katie's photos in image/album/... 🔍", 3000);
+
+      let consecutiveMisses = 0;
+      let foundCount = 0;
+
+      for (let num = 1; num <= MAX_SCAN; num++) {
+        // Stop immediately if user picked a local folder or restarted scan
+        if (scanToken !== activeScanToken) return;
+
+        const foundUrl = await findImageForNumber(num);
+        if (scanToken !== activeScanToken) return;
+
+        if (foundUrl) {
+          consecutiveMisses = 0;
+          foundCount++;
+          const title = `Photo #${num}`;
+          photos.push({
+            src: foundUrl,
+            title,
+            number: num,
+            fallbackSvg: createCutePlaceholder(title, num - 1)
+          });
+          // Display each found photo immediately so it feels instant
+          renderGallery();
+          photoCountLabel.textContent = `Found ${foundCount} magical photo${foundCount === 1 ? "" : "s"}... ✨`;
+        } else {
+          consecutiveMisses++;
+          if (consecutiveMisses >= MAX_CONSECUTIVE_MISSES) {
+            break;
+          }
+        }
+      }
+
+      if (scanToken !== activeScanToken) return;
+
+      if (photos.length === 0) {
+        showStarterPlaceholders();
+      } else {
+        photoCountLabel.textContent = `${photos.length} magical photo${photos.length === 1 ? "" : "s"} ✨`;
+        showBanner(`Yay! Found ${photos.length} magical photo${photos.length === 1 ? "" : "s"}! ✨`, 3000);
+      }
+    }
+
+    // Keep alias so reset button works cleanly
+    function loadStaticAlbum() {
+      loadAutoNumberedAlbum();
+    }
+
+    // ============================================================
+    // LOAD LOCAL FOLDER VIA <input type="file" webkitdirectory>
+    // ============================================================
+    function handleFolderSelection(event) {
+      // Cancel any ongoing auto-number scan
+      activeScanToken++;
+
+      const files = Array.from(event.target.files || []);
+      const imageFiles = files
+        .filter(file => file.type.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(file.name))
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+
+      if (imageFiles.length === 0) {
+        photos = [];
+        renderGallery();
+        showBanner("No images were found in that folder. Try choosing another folder!");
+        return;
+      }
+
+      // Revoke old URLs to keep tablet memory clean
+      objectUrlsToRevoke.forEach(url => URL.revokeObjectURL(url));
+      objectUrlsToRevoke = [];
+
+      photos = imageFiles.map((file, idx) => {
+        const objectUrl = URL.createObjectURL(file);
+        objectUrlsToRevoke.push(objectUrl);
+        const prettyTitle = formatPrettyTitle(file.name);
+        return {
+          src: objectUrl,
+          title: prettyTitle,
+          number: idx + 1,
+          fallbackSvg: createCutePlaceholder(prettyTitle, idx)
+        };
+      });
+
+      playChimeSound();
+      renderGallery();
+      showBanner(`Yay! Loaded ${photos.length} magical photo${photos.length === 1 ? "" : "s"}! ✨`);
+    }
+
+    // ============================================================
+    // RENDER THUMBNAIL GALLERY GRID
+    // ============================================================
+    function renderGallery() {
+      galleryGrid.innerHTML = "";
+
+      if (photos.length === 0) {
+        emptyState.classList.remove("hidden");
+        emptyState.classList.add("flex");
+        photoCountLabel.textContent = "0 photos";
+        return;
+      }
+
+      emptyState.classList.add("hidden");
+      emptyState.classList.remove("flex");
+      photoCountLabel.textContent = `${photos.length} magical photo${photos.length === 1 ? "" : "s"} ✨`;
+
+      photos.forEach((photo, index) => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "photo-card group relative flex flex-col bg-white p-2.5 sm:p-3 rounded-[1.75rem] sm:rounded-[2rem] border-4 border-white cursor-pointer text-left focus:outline-none focus:ring-4 focus:ring-purple-300";
+        card.setAttribute("aria-label", `Open photo ${photo.title}`);
+
+        const imgWrapper = document.createElement("div");
+        imgWrapper.className = "relative w-full aspect-square overflow-hidden rounded-[1.25rem] sm:rounded-[1.5rem] bg-purple-50";
+
+        // Subtle kid-friendly number badge (#1, #2, #3...)
+        const badge = document.createElement("span");
+        badge.className = "absolute top-2 left-2 z-10 px-2.5 py-0.5 rounded-full bg-white/90 text-purple-700 font-bold text-xs sm:text-sm shadow-sm border-2 border-purple-100";
+        badge.textContent = `#${photo.number || index + 1}`;
+        imgWrapper.appendChild(badge);
+
+        const img = document.createElement("img");
+        img.src = photo.src;
+        img.alt = photo.title;
+        img.loading = "lazy";
+        img.className = "w-full h-full object-cover transition-transform duration-300 group-hover:scale-105";
+        img.onerror = function () {
+          this.onerror = null;
+          this.src = photo.fallbackSvg;
+        };
+
+        imgWrapper.appendChild(img);
+
+        const caption = document.createElement("div");
+        caption.className = "mt-2.5 px-1 flex items-center justify-between gap-1";
+        caption.innerHTML = `
+          <span class="font-bold text-purple-800 text-sm sm:text-base truncate">${photo.title}</span>
+          <span class="text-sm sm:text-base opacity-80">✨</span>
+        `;
+
+        card.appendChild(imgWrapper);
+        card.appendChild(caption);
+
+        card.addEventListener("click", () => {
+          playPopSound(540 + (index % 5) * 45);
+          openLightbox(index);
+        });
+
+        galleryGrid.appendChild(card);
+      });
+    }
+
+    // ============================================================
+    // LIGHTBOX VIEWER LOGIC
+    // ============================================================
+    function openLightbox(index) {
+      currentIndex = index;
+      updateLightboxView();
+      lightbox.classList.remove("hidden");
+      lightbox.classList.add("flex");
+      document.body.style.overflow = "hidden";
+    }
+
+    function closeLightbox() {
+      stopSlideshow();
+      playPopSound(400);
+      lightbox.classList.add("hidden");
+      lightbox.classList.remove("flex");
+      document.body.style.overflow = "";
+    }
+
+    function updateLightboxView() {
+      const photo = photos[currentIndex];
+      if (!photo) return;
+
+      // Restart pop-in animation cleanly
+      lightboxImage.classList.remove("animate-pop");
+      void lightboxImage.offsetWidth;
+      lightboxImage.classList.add("animate-pop");
+
+      lightboxImage.onerror = function () {
+        this.onerror = null;
+        this.src = photo.fallbackSvg;
+      };
+      lightboxImage.src = photo.src;
+      lightboxImage.alt = photo.title;
+      lightboxCaption.textContent = photo.title;
+      lightboxCounter.textContent = `${currentIndex + 1} / ${photos.length}`;
+    }
+
+    function showPrevPhoto() {
+      if (photos.length === 0) return;
+      currentIndex = (currentIndex - 1 + photos.length) % photos.length;
+      playPopSound(460);
+      updateLightboxView();
+    }
+
+    function showNextPhoto() {
+      if (photos.length === 0) return;
+      currentIndex = (currentIndex + 1) % photos.length;
+      playPopSound(600);
+      updateLightboxView();
+    }
+
+    // ============================================================
+    // GENTLE SLIDESHOW (Every 4 Seconds)
+    // ============================================================
+    function startSlideshow() {
+      if (photos.length <= 1) return;
+      stopSlideshow();
+      slideshowIcon.textContent = "⏸️";
+      slideshowText.textContent = "Pause";
+      slideshowBtn.classList.remove("from-emerald-200", "to-teal-300");
+      slideshowBtn.classList.add("from-amber-200", "to-orange-300");
+      playChimeSound();
+
+      slideshowTimer = setInterval(() => {
+        currentIndex = (currentIndex + 1) % photos.length;
+        updateLightboxView();
+      }, SLIDESHOW_DELAY_MS);
+    }
+
+    function stopSlideshow() {
+      if (slideshowTimer) {
+        clearInterval(slideshowTimer);
+        slideshowTimer = null;
+      }
+      slideshowIcon.textContent = "▶️";
+      slideshowText.textContent = "Play";
+      slideshowBtn.classList.remove("from-amber-200", "to-orange-300");
+      slideshowBtn.classList.add("from-emerald-200", "to-teal-300");
+    }
+
+    function toggleSlideshow() {
+      if (slideshowTimer) {
+        playPopSound(440);
+        stopSlideshow();
+      } else {
+        startSlideshow();
+      }
+    }
+
+    // ============================================================
+    // FULLSCREEN API WITH TABLET/IOS CSS FALLBACK
+    // ============================================================
+    function updateFullscreenUI(isActive) {
+      const icon = isActive ? "✖" : "⛶";
+      const label = isActive ? "Exit" : "Fullscreen";
+      fullscreenIcon.textContent = icon;
+      fullscreenText.textContent = label;
+      lightboxFullscreenIcon.textContent = icon;
+    }
+
+    function isCurrentlyFullscreen() {
+      return !!(
+        document.fullscreenElement ||
+        document.webkitFullscreenElement ||
+        document.msFullscreenElement ||
+        isPseudoFullscreen
+      );
+    }
+
+    async function toggleFullscreen() {
+      playPopSound(580);
+      const docEl = document.documentElement;
+
+      if (!isCurrentlyFullscreen()) {
+        try {
+          if (docEl.requestFullscreen) {
+            await docEl.requestFullscreen();
+          } else if (docEl.webkitRequestFullscreen) {
+            await docEl.webkitRequestFullscreen();
+          } else if (docEl.msRequestFullscreen) {
+            await docEl.msRequestFullscreen();
+          } else {
+            throw new Error("Fullscreen API not available");
+          }
+          updateFullscreenUI(true);
+        } catch (err) {
+          // Graceful fallback for iOS Safari / restricted tablet webviews
+          isPseudoFullscreen = true;
+          document.body.classList.add("pseudo-fullscreen");
+          updateFullscreenUI(true);
+        }
+      } else {
+        try {
+          if (document.fullscreenElement && document.exitFullscreen) {
+            await document.exitFullscreen();
+          } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+            await document.webkitExitFullscreen();
+          } else if (document.msFullscreenElement && document.msExitFullscreen) {
+            await document.msExitFullscreen();
+          }
+        } catch (err) {
+          // Ignore exit errors
+        }
+        isPseudoFullscreen = false;
+        document.body.classList.remove("pseudo-fullscreen");
+        updateFullscreenUI(false);
+      }
+    }
+
+    document.addEventListener("fullscreenchange", () => {
+      if (!document.fullscreenElement) {
+        updateFullscreenUI(isPseudoFullscreen);
+      } else {
+        updateFullscreenUI(true);
+      }
+    });
+
+    document.addEventListener("webkitfullscreenchange", () => {
+      updateFullscreenUI(isCurrentlyFullscreen());
+    });
+
+    // ============================================================
+    // TOUCH SWIPE NAVIGATION (Left / Right) FOR TABLETS & PHONES
+    // ============================================================
+    let touchStartX = 0;
+    let touchStartY = 0;
+
+    lightboxStage.addEventListener("touchstart", (e) => {
+      if (e.touches.length === 1) {
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      }
+    }, { passive: true });
+
+    lightboxStage.addEventListener("touchend", (e) => {
+      if (e.changedTouches.length === 1) {
+        const diffX = e.changedTouches[0].clientX - touchStartX;
+        const diffY = e.changedTouches[0].clientY - touchStartY;
+
+        // Only trigger horizontal swipe if it's clearly left/right
+        if (Math.abs(diffX) > 45 && Math.abs(diffX) > Math.abs(diffY)) {
+          if (diffX < 0) {
+            showNextPhoto();
+          } else {
+            showPrevPhoto();
+          }
+        }
+      }
+    }, { passive: true });
+
+    // ============================================================
+    // EVENT LISTENERS
+    // ============================================================
+    loadFolderBtn.addEventListener("click", () => {
+      playPopSound(520);
+      folderInput.click();
+    });
+
+    folderInput.addEventListener("change", handleFolderSelection);
+
+    resetDemoBtn.addEventListener("click", () => {
+      playChimeSound();
+      loadStaticAlbum();
+    });
+
+    soundToggleBtn.addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      soundIcon.textContent = soundEnabled ? "🔊" : "🔇";
+      if (soundEnabled) playPopSound(660);
+    });
+
+    fullscreenBtn.addEventListener("click", toggleFullscreen);
+    lightboxFullscreenBtn.addEventListener("click", toggleFullscreen);
+
+    closeLightboxBtn.addEventListener("click", closeLightbox);
+    prevBtn.addEventListener("click", showPrevPhoto);
+    nextBtn.addEventListener("click", showNextPhoto);
+    prevBtnMobile.addEventListener("click", showPrevPhoto);
+    nextBtnMobile.addEventListener("click", showNextPhoto);
+    slideshowBtn.addEventListener("click", toggleSlideshow);
+
+    // Keyboard Arrow & Escape support
+    document.addEventListener("keydown", (e) => {
+      const isLightboxOpen = !lightbox.classList.contains("hidden");
+      if (!isLightboxOpen) return;
+
+      if (e.key === "ArrowLeft") {
+        showPrevPhoto();
+      } else if (e.key === "ArrowRight") {
+        showNextPhoto();
+      } else if (e.key === "Escape") {
+        closeLightbox();
+      } else if (e.key === " ") {
+        e.preventDefault();
+        toggleSlideshow();
+      }
+    });
+
+    // ============================================================
+    // INITIALIZE ON LOAD
+    // ============================================================
+    loadAutoNumberedAlbum();
+  </script>
+</body>
+</html>
