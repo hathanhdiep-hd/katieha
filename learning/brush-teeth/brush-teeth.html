@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Brush Teeth</title>
+  <title>Brush Teeth - 2 Minute Magical Toothbrush App</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Fredoka (playful, rounded, kid-friendly) -->
@@ -168,9 +168,8 @@
         <h1 class="text-2xl sm:text-4xl font-bold tracking-wide bg-gradient-to-r from-cyan-200 via-white to-purple-200 bg-clip-text text-transparent">
           Brush Teeth
         </h1>
-        <span class="text-2xl sm:text-3xl"></span>
+        <span class="text-2xl sm:text-3xl">🪥</span>
       </div>
-     
     </header>
 
     <!-- Video List (populated from videoList array on open) -->
@@ -337,7 +336,7 @@
         type="button"
         class="btn-magic w-full sm:w-auto flex-1 max-w-xs bg-gradient-to-r from-cyan-400 via-sky-500 to-blue-500 text-white text-xl sm:text-2xl font-bold py-3.5 px-8 rounded-full border-4 border-white/80 shadow-[0_6px_0_#0369a1]"
       >
-        START BRUSHING
+        ✨ START BRUSHING
       </button>
 
       <button
@@ -357,9 +356,6 @@
         🔄 Reset
       </button>
     </section>
-
-    <!-- Status Message / Friendly Tip -->
-    
   </div>
 
   <script>
@@ -371,8 +367,8 @@
     const videoFolder = './videos/';
 
     const videoList = [
-      'Golden.mp4',
-      'Elsa.mp4',
+      'https://github.com/hathanhdiep-hd/video/releases/download/video-v1/Golden.mp4',
+      'https://github.com/hathanhdiep-hd/video/releases/download/video-v1/Elsa.mp4',
       'Sparkle Dance.mp4',
       'Winter Princess.mp4'
     ];
@@ -401,7 +397,6 @@
     const hudTimer = document.getElementById('hudTimer');
     const hudQuadLabel = document.getElementById('hudQuadLabel');
     const progressBar = document.getElementById('progressBar');
-    const statusTip = document.getElementById('statusTip');
     const celebrationBanner = document.getElementById('celebrationBanner');
 
     const startBtn = document.getElementById('startBtn');
@@ -518,13 +513,23 @@
     // =========================================================================
     // 5. AUTOMATIC VIDEO LOADER (FROM HARDCODED videoList)
     // =========================================================================
+    function getVideoDisplayName(entry) {
+      // If it's a full URL (e.g. GitHub Release link), grab just the filename at the end
+      const rawName = entry.includes('/') ? entry.split('/').pop().split('?')[0] : entry;
+      try {
+        return decodeURIComponent(rawName).replace(/\.[^/.]+$/, '').replace(/[._-]+/g, ' ');
+      } catch {
+        return rawName.replace(/\.[^/.]+$/, '').replace(/[._-]+/g, ' ');
+      }
+    }
+
     function renderVideoList() {
       const container = document.getElementById('videoListContainer');
       if (!container) return;
       container.innerHTML = '';
 
       videoList.forEach((fileName, idx) => {
-        const displayName = fileName.replace(/\.[^/.]+$/, '');
+        const displayName = getVideoDisplayName(fileName);
         const btn = document.createElement('button');
         btn.type = 'button';
         const isActive = idx === currentVideoIndex;
@@ -554,9 +559,9 @@
       }
 
       const fileName = videoList[currentVideoIndex];
-      const videoPath = videoFolder + fileName;
+      // Use the link directly if it starts with http:// or https://, otherwise use ./videos/
+      const videoPath = /^https?:\/\//i.test(fileName) ? fileName : videoFolder + fileName;
       mainVideo.src = videoPath;
-      
 
       mainVideo.load();
       mainVideo.pause();
@@ -566,7 +571,6 @@
     // Graceful fallback if sample .mp4 files aren't placed in ./videos/ yet
     mainVideo.addEventListener('error', () => {
       useFallbackScene = true;
-      statusTip.textContent = 'Demo Mode: Magical Sparkle Show active! (Add .mp4 files to ./videos/ and update videoList)';
     });
 
     // =========================================================================
@@ -646,10 +650,7 @@
       // Friendly prompt text painted onto the frost
       frostCtx.fillStyle = '#0369a1';
       frostCtx.font = `700 ${Math.max(20, Math.floor(w * 0.048))}px Fredoka, sans-serif`;
-      frostCtx.fillText('Brush to Reveal! ✨', w / 2, h / 2 - 12);
-      frostCtx.fillStyle = '#6d28d9';
-      frostCtx.font = `600 ${Math.max(14, Math.floor(w * 0.025))}px Fredoka, sans-serif`;
-      
+      frostCtx.fillText('Brush to Reveal! ✨', w / 2, h / 2);
     }
 
     // Erases a soft circular patch of frost at normalized coords (0..1)
